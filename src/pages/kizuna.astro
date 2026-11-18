@@ -369,7 +369,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     </button>`;
   }
 
-  function montarOrbita(f) {
+  function montarOrbita(f, limite = MAX_SAT) {
     listasAtuais = { pais: [], irmaos: [], conjuges: [], filhos: [], geracao: [] };
     const ps = paisDe(f.id);
     const cs = conjugesDe(f.id);
@@ -390,19 +390,35 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
       for (const k of ORDEM) cap[k] = brutos[k].slice(0, CAPS[k]);
       let total = 0;
       for (const k of ORDEM) total += cap[k].length;
-      for (const k of ORDEM) while (cap[k].length > 0 && total > MAX_SAT) { cap[k].pop(); total--; }
+      for (const k of ORDEM) while (cap[k].length > 0 && total > limite) { cap[k].pop(); total--; }
       ordemIds = ORDEM.flatMap((k) => cap[k].map((x) => x.id));
       return { ids: ordemIds, excesso: (brutos.pais.length + brutos.conjuges.length + brutos.irmaos.length + brutos.filhos.length) > ordemIds.length ? ORDEM.find((k) => cap[k].length < brutos[k].length) : null, cat: null };
     }
     if (filtroAtivo === 'geracao') {
-      const g = listasAtuais.geracao.slice(0, MAX_SAT);
+      const g = listasAtuais.geracao.slice(0, limite);
       ordemIds = g.map((x) => x.id);
       return { ids: ordemIds, excesso: listasAtuais.geracao.length > ordemIds.length ? 'geracao' : null, cat: 'geracao' };
     }
     const mapa = { pais: listasAtuais.pais, irmaos: listasAtuais.irmaos, conjuges: listasAtuais.conjuges, filhos: listasAtuais.filhos };
     const lista = mapa[filtroAtivo] || [];
-    ordemIds = lista.slice(0, MAX_SAT).map((x) => x.id);
+    ordemIds = lista.slice(0, limite).map((x) => x.id);
     return { ids: ordemIds, excesso: lista.length > ordemIds.length ? filtroAtivo : null, cat: filtroAtivo };
+  }
+
+  /* Quantos satélites cabem no anel sem um cobrir o outro (importante no celular). */
+  function limiteSatelites() {
+    const w = palco.clientWidth, h = palco.clientHeight;
+    if (!w || !h) return MAX_SAT;
+    let satW = 55, satH = 70;
+    palco.querySelectorAll('#kz-anel .kz-sat').forEach((s) => {
+      satW = Math.max(satW, s.offsetWidth);
+      satH = Math.max(satH, s.offsetHeight);
+    });
+    const raio = Math.min(w / 2 - satW / 2 - 8, h / 2 - satH / 2 - 8, w * 0.42, h * 0.46);
+    if (!(raio > 0)) return MAX_SAT;
+    const diagonal = Math.hypot(satW, satH) * 1.08;
+    const n = Math.floor(Math.PI / Math.asin(Math.min(1, diagonal / (2 * raio))));
+    return Math.max(4, Math.min(MAX_SAT, n));
   }
 
   /* distribuir satélites uniformemente na circunferência */
@@ -429,7 +445,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
       <button type="button" class="kz-foco__det" data-abrir-painel>Ver detalhes ♡</button>
     </article>`;
 
-    const { ids, excesso, cat } = montarOrbita(p);
+    const { ids, excesso, cat } = montarOrbita(p, limiteSatelites());
 
     let html = ids.map((sid) => byId.get(sid) ? satHTML(p, byId.get(sid)) : '').join('');
     if (excesso) html += excedenteHTML(excesso);
@@ -470,13 +486,36 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
 
   /* ---------- desenhar linhas do círculo ---------- */
 
-  function posicionarSatelites() {
-    const anel = $('kz-anel');
+  /* Medidas da roda: o raio respeita o tamanho real dos satélites, para que
+     nenhum card de parente fique cortado nas bordas do palco (celular). */
+  function medidasPalco() {
     const palcoRect = palco.getBoundingClientRect();
     const w = palcoRect.width, h = palcoRect.height;
-    const cx = w / 2, cy = h / 2;
-    const raio = Math.min(w * 0.38, h * 0.44);
+    const satsTodos = palco.querySelectorAll('#kz-anel .kz-sat');
+    let satW = 55, satH = 70;
+    satsTodos.forEach((s) => {
+      satW = Math.max(satW, s.offsetWidth);
+      satH = Math.max(satH, s.offsetHeight);
+    });
+    const folga = 8;
+    const raio = Math.max(
+      84,
+      Math.min(w / 2 - satW / 2 - folga, h / 2 - satH / 2 - folga, w * 0.42, h * 0.46)
+    );
     palco.style.setProperty('--kz-r', String(Math.round(raio)));
+    if (w < 760) {
+      // o disco central encolhe para caber dentro do anel, sem cobrir os satélites
+      const diametro = Math.round(Math.max(112, Math.min(300, 2 * (raio - satW / 2 - 12))));
+      palco.style.setProperty('--kz-foco-mob', `${diametro}px`);
+    } else {
+      palco.style.removeProperty('--kz-foco-mob');
+    }
+    return { w, h, cx: w / 2, cy: h / 2, raio };
+  }
+
+  function posicionarSatelites() {
+    const anel = $('kz-anel');
+    const { cx, cy, raio } = medidasPalco();
 
     const sats = anel.querySelectorAll('.kz-sat');
     sats.forEach((sat, i) => {
@@ -491,9 +530,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     const anel = document.getElementById('kz-anel');
     const linhasSvg = document.getElementById('kz-linhas');
     const palcoRect = palco.getBoundingClientRect();
-    const w = palcoRect.width, h = palcoRect.height;
-    const cx = w / 2, cy = h / 2;
-    const raio = Math.min(w * 0.38, h * 0.44);
+    const { w, h, cx, cy } = medidasPalco();
 
     const linhasPts = Array.from(anel.querySelectorAll('.kz-sat')).map((sat) => {
       const r = sat.getBoundingClientRect();
@@ -1979,7 +2016,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     .kz-sat__anos { font-size: 0.5rem; }
     .kz-sat__rot { font-size: 0.46rem; }
     .kz-linhas { display: block; }
-    .kz-foco { width: 330px; }
+    .kz-foco { width: var(--kz-foco-mob, 330px); }
     .kz-foco__selo { font-size: 0.45rem; }
     .kz-foco__foto { width: 40%; }
     .kz-foco__nome { font-size: 1.05rem; }
@@ -1998,9 +2035,9 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     .kz-rod__tit { font-size: 0.62rem; }
     .kz-rod__navbtn { font-size: 0.55rem; padding: 0.18rem 0.42rem; border-radius: 999px; }
     .kz-rod__rodape { font-size: 0.56rem; bottom: 0.3rem; left: 0.4rem; right: 0.4rem; }
-    .kz-foco { width: 250px; padding: 0.6rem; }
+    .kz-foco { width: var(--kz-foco-mob, 250px); padding: 0.42rem; gap: 0.18rem; }
     .kz-foco__selo, .kz-foco__anos, .kz-foco__ger { display: none; }
-    .kz-foco__nome { font-size: 0.95rem; }
+    .kz-foco__nome { font-size: clamp(0.78rem, 3.6vw, 0.95rem); line-height: 1.1; }
     .kz-foco__foto { width: 36%; border-width: 2px; }
     .kz-foco__det { padding: 0.2rem 0.48rem; font-size: 0.56rem; }
     .kz-sat { width: 55px; padding: 0.2rem 0.14rem 0.22rem; gap: 0.08rem; border-width: 1px; border-radius: 11px; }

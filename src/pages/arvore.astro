@@ -65,12 +65,12 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
       <span class="eyebrow">Árvore Genealógica</span>
       <h1>A família inteira, de Yotaro e Toyo até hoje</h1>
       <p class="lead">
-        A árvore abre mostrando <strong>toda a família</strong>, começando pelos
-        mais velhos: Yotaro e Toyo Kato, no topo. Arraste para mover, use a roda
-        do mouse (ou os botões <strong>+</strong> e <strong>−</strong>) para dar
-        zoom, e o botão <strong>⌖</strong> mostra a árvore toda de uma vez.
-        Clique em alguém para ver o perfil. Com a edição ligada, os cards mostram
-        botões claros para adicionar pai/mãe, filho(a), irmão(ã) ou cônjuge.
+        A árvore começa pelos mais velhos, Yotaro e Toyo Kato, no topo. Arraste
+        com o dedo ou com o mouse para se mover, use <strong>+</strong> e
+        <strong>−</strong> (ou a roda do mouse, ou dois dedos no celular) para dar
+        zoom, e o botão <strong>⌖</strong> reenquadra a vista. Toque em alguém para
+        ver o perfil. Com a edição ligada, os cards mostram botões claros para
+        adicionar pai/mãe, filho(a), irmão(ã) ou cônjuge.
       </p>
 
       <div class="t-toolbar">
@@ -715,15 +715,41 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
   // ---------------------------------------------------------------
   const viewport = document.getElementById('t-viewport');
   const canvas = document.getElementById('t-canvas');
+  const botaoTudo = document.getElementById('t-zoom-reset');
   let escala = 1;
   let tx = 0;
   let ty = 0;
+
+  // Celular/tablet pequeno: a família inteira não cabe legível numa tela estreita.
+  const ecraPequeno = () => window.innerWidth <= 720;
+  // O painel de perfil só ocupa uma coluna lateral em telas grandes.
+  const sobrePerfil = () => (perfil && !perfil.hidden && !ecraPequeno() ? 340 : 0);
 
   function aplicar() {
     canvas.style.transform = `translate(${tx}px, ${ty}px) scale(${escala})`;
   }
 
-  function encaixar() {
+  function noDeReferencia() {
+    return (selecionadoId && document.querySelector(`.t-no[data-id="${selecionadoId}"]`))
+      || document.querySelector('.t-no[data-id="yotaro-kato"]')
+      || document.querySelector('.t-no[data-id="toyo-kato"]')
+      || document.querySelector('.t-no');
+  }
+
+  // Vista inicial legível no celular: centraliza numa pessoa em vez de
+  // encolher a árvore toda até virar um pontinho.
+  function centralizarNaPessoa(no) {
+    if (!no) { encaixarTudo(); return; }
+    const rect = viewport.getBoundingClientRect();
+    const L = parseFloat(no.style.left) + CARD_W / 2;
+    const T = parseFloat(no.style.top) + CARD_H / 2;
+    escala = Math.max(0.6, Math.min(0.85, (rect.width - 32) / CARD_W));
+    tx = rect.width / 2 - L * escala;
+    ty = rect.height / 2 - T * escala;
+    aplicar();
+  }
+
+  function encaixarTudo() {
     const nos = document.querySelectorAll('.t-no');
     if (!nos.length) return;
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -736,8 +762,7 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
       maxY = Math.max(maxY, T + CARD_H);
     });
     const pad = 56;
-    const perfilAberto = perfil && !perfil.hidden;
-    const sobre = perfilAberto ? 340 : 0;
+    const sobre = sobrePerfil();
     const w = maxX - minX + pad * 2;
     const h = maxY - minY + pad * 2;
     const rect = viewport.getBoundingClientRect();
@@ -747,13 +772,17 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
     aplicar();
   }
 
+  function encaixar() {
+    if (ecraPequeno()) centralizarNaPessoa(noDeReferencia());
+    else encaixarTudo();
+  }
+
   function focar() {
     if (!selecionadoId) { encaixar(); return; }
     const no = document.querySelector(`.t-no[data-id="${selecionadoId}"]`);
     if (!no) { encaixar(); return; }
     const rect = viewport.getBoundingClientRect();
-    const perfilAberto = perfil && !perfil.hidden;
-    const sobre = perfilAberto ? 340 : 0;
+    const sobre = sobrePerfil();
     const L = parseFloat(no.style.left) + CARD_W / 2;
     const T = parseFloat(no.style.top) + CARD_H / 2;
     escala = Math.max(escala, 1);
@@ -771,6 +800,7 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
     aplicar();
   }
 
+  // ---- mouse: arrastar e roda ----
   let arrastando = false;
   let arrasto = null;
 
@@ -796,6 +826,88 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
     zoom(e.deltaY < 0 ? 1.12 : 0.9, e.clientX - rect.left, e.clientY - rect.top);
   }, { passive: false });
 
+  // ---- toque: um dedo move, dois dedos dão zoom ----
+  let toqueArrasto = null;
+  let pinca = null;
+  let ultimoArrastoToque = 0;
+  let toqueInicio = null;
+
+  const distDedos = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  const meioDedos = (a, b) => {
+    const rect = viewport.getBoundingClientRect();
+    return {
+      x: (a.clientX + b.clientX) / 2 - rect.left,
+      y: (a.clientY + b.clientY) / 2 - rect.top,
+    };
+  };
+
+  viewport.addEventListener('touchstart', (e) => {
+    if (e.target.closest('.t-perfil')) return; // a folha de perfil continua rolando
+    if (e.touches.length >= 2) {
+      const [a, b] = e.touches;
+      const m = meioDedos(a, b);
+      pinca = { dist: distDedos(a, b), escala, cx: m.x, cy: m.y };
+      toqueArrasto = null;
+    } else if (e.touches.length === 1) {
+      const t = e.touches[0];
+      toqueArrasto = { x: t.clientX - tx, y: t.clientY - ty };
+      toqueInicio = { x: t.clientX, y: t.clientY };
+      ultimoArrastoToque = 0;
+      pinca = null;
+    }
+  }, { passive: true });
+
+  viewport.addEventListener('touchmove', (e) => {
+    if (e.target.closest('.t-perfil')) return;
+    if (e.touches.length >= 2 && pinca) {
+      e.preventDefault();
+      const [a, b] = e.touches;
+      const d = distDedos(a, b);
+      if (pinca.dist > 0) {
+        const nova = Math.max(0.15, Math.min(3, pinca.escala * (d / pinca.dist)));
+        const ratio = nova / escala;
+        tx = pinca.cx - (pinca.cx - tx) * ratio;
+        ty = pinca.cy - (pinca.cy - ty) * ratio;
+        escala = nova;
+        aplicar();
+      }
+      return;
+    }
+    if (e.touches.length === 1 && toqueArrasto) {
+      e.preventDefault(); // o mapa consome o gesto em vez de rolar a página
+      const t = e.touches[0];
+      if (toqueInicio && Math.hypot(t.clientX - toqueInicio.x, t.clientY - toqueInicio.y) > 8) {
+        ultimoArrastoToque = Date.now();
+      }
+      tx = t.clientX - toqueArrasto.x;
+      ty = t.clientY - toqueArrasto.y;
+      aplicar();
+    }
+  }, { passive: false });
+
+  function soltarToque(e) {
+    if (e.touches.length >= 2) return;
+    if (e.touches.length === 1) {
+      const t = e.touches[0];
+      pinca = null;
+      toqueArrasto = { x: t.clientX - tx, y: t.clientY - ty };
+      toqueInicio = { x: t.clientX, y: t.clientY };
+      return;
+    }
+    pinca = null;
+    toqueArrasto = null;
+    toqueInicio = null;
+  }
+  viewport.addEventListener('touchend', soltarToque, { passive: true });
+  viewport.addEventListener('touchcancel', soltarToque, { passive: true });
+
+  // Um arrasto que terminou em cima de um card não deve abrir o perfil.
+  viewport.addEventListener('click', (e) => {
+    if (!ultimoArrastoToque || Date.now() - ultimoArrastoToque > 500) return;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
+
   document.getElementById('t-zoom-in').addEventListener('click', () => {
     const rect = viewport.getBoundingClientRect();
     zoom(1.2, rect.width / 2, rect.height / 2);
@@ -804,9 +916,15 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
     const rect = viewport.getBoundingClientRect();
     zoom(0.8, rect.width / 2, rect.height / 2);
   });
-  document.getElementById('t-zoom-reset').addEventListener('click', encaixar);
+  botaoTudo.addEventListener('click', encaixar);
 
+  let larguraVista = window.innerWidth;
   window.addEventListener('resize', () => {
+    const largura = window.innerWidth;
+    // No celular a barra de endereço aparece/some e só a altura muda. Isso não
+    // pode reenquadrar a árvore (era o que deixava tudo minúsculo ao rolar).
+    if (Math.abs(largura - larguraVista) < 30) { larguraVista = largura; return; }
+    larguraVista = largura;
     if (!selecionadoId) encaixar();
     else focar();
   });
@@ -1310,7 +1428,7 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
     mostrarPerfil(mapa.get(egoId));
   }
   encaixar();
-  if (modo === 'inteira') {
+  if (modo === 'inteira' && !ecraPequeno()) {
     const topo = document.querySelector('.t-no[data-id="yotaro-kato"], .t-no[data-id="toyo-kato"]');
     if (topo) {
       const rect = viewport.getBoundingClientRect();
@@ -1345,10 +1463,27 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
   const dicaEl = document.getElementById('t-dicas');
   const dicaIcone = document.getElementById('t-dicas-icone');
   const dicaTexto = document.getElementById('t-dicas-texto');
-  const DICAS = [
+  const usaToque = window.matchMedia('(pointer: coarse)').matches;
+
+  if (ecraPequeno()) {
+    botaoTudo.textContent = '⌖ Centralizar';
+    botaoTudo.title = 'Centralizar na pessoa selecionada';
+    botaoTudo.setAttribute('aria-label', 'Centralizar na pessoa selecionada');
+    const itemEncaixar = document.querySelector('#t-menu-dropdown [data-acao="encaixar"]');
+    if (itemEncaixar) itemEncaixar.textContent = 'Centralizar na pessoa em foco';
+  }
+
+  const DICAS = usaToque ? [
+    { i: '⇢', t: 'Arraste com o dedo para se mover pela árvore' },
+    { i: '＋', t: 'Use dois dedos para aproximar e afastar' },
+    { i: '⌖', t: '“⌖ Centralizar” volta para a pessoa em foco' },
+    { i: '✎', t: 'Toque num card e depois no ✎ para editar os dados' },
+    { i: '♥', t: 'Com a edição ligada: ♥ adiciona cônjuge e ＋ pai/mãe, filho(a) ou irmão(ã)' },
+    { i: '✋', t: 'Toque num card para abrir o perfil da pessoa' },
+  ] : [
     { i: '⇢', t: 'Arraste o mapa para se mover pela árvore' },
     { i: '＋', t: 'Use + e − para aproximar e afastar (ou a roda do mouse)' },
-    { i: '⌖', t: 'Para ver a árvore toda de uma vez, toque em “⌖ Tudo”' },
+    { i: '⌖', t: ecraPequeno() ? '“⌖ Centralizar” volta para a pessoa em foco' : 'Para ver a árvore toda de uma vez, toque em “⌖ Tudo”' },
     { i: '✎', t: 'Passe o mouse num card e toque no ✎ para editar os dados' },
     { i: '♥', t: 'Com a edição ligada: ♥ adiciona cônjuge e ＋ pai/mãe, filho(a) ou irmão(ã)' },
     { i: '✋', t: 'Clique num card para abrir o perfil da pessoa' },
@@ -1636,6 +1771,9 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
     left: 0;
     z-index: 1;
     transform-origin: 0 0;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   .t-linhas {
@@ -2397,6 +2535,39 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
     }
     .t-perfil {
       width: calc(100% - 28px);
+    }
+    /* mapa mais baixo deixa espaço para rolar a página em volta dele */
+    .t-viewport {
+      height: 62vh;
+      min-height: 400px;
+    }
+    .t-zoom {
+      right: 10px;
+      bottom: 12px;
+      gap: 6px;
+    }
+    .t-zoom button {
+      width: 44px;
+      height: 44px;
+      font-size: 1.15rem;
+    }
+    #t-zoom-reset {
+      padding: 0 14px;
+      font-size: 0.82rem;
+    }
+    .t-dicas {
+      left: 12px;
+      right: 78px;
+      bottom: 14px;
+      transform: none;
+      max-width: none;
+      padding: 6px 14px 6px 6px;
+      font-size: 0.8rem;
+    }
+    .t-dicas__icone {
+      width: 30px;
+      height: 30px;
+      font-size: 0.95rem;
     }
   }
 </style>

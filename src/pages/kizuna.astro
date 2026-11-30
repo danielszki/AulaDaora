@@ -409,16 +409,14 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   function limiteSatelites() {
     const w = palco.clientWidth, h = palco.clientHeight;
     if (!w || !h) return MAX_SAT;
-    let satW = 96, satH = 116;
+    let satW = 55, satH = 70;
     palco.querySelectorAll('#kz-anel .kz-sat').forEach((s) => {
       satW = Math.max(satW, s.offsetWidth);
       satH = Math.max(satH, s.offsetHeight);
     });
-    const rx = Math.min(w / 2 - satW / 2 - 8, w * 0.42);
-    const ry = Math.min(h / 2 - satH / 2 - 8, h * 0.46);
-    const raio = Math.min(rx, ry);
+    const raio = Math.min(w / 2 - satW / 2 - 8, h / 2 - satH / 2 - 8, w * 0.42, h * 0.46);
     if (!(raio > 0)) return MAX_SAT;
-    const diagonal = Math.hypot(satW, satH) * 1.12;
+    const diagonal = Math.hypot(satW, satH) * 1.08;
     const n = Math.floor(Math.PI / Math.asin(Math.min(1, diagonal / (2 * raio))));
     return Math.max(4, Math.min(MAX_SAT, n));
   }
@@ -494,36 +492,36 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     const palcoRect = palco.getBoundingClientRect();
     const w = palcoRect.width, h = palcoRect.height;
     const satsTodos = palco.querySelectorAll('#kz-anel .kz-sat');
-    let satW = 96, satH = 116;
+    let satW = 55, satH = 70;
     satsTodos.forEach((s) => {
       satW = Math.max(satW, s.offsetWidth);
       satH = Math.max(satH, s.offsetHeight);
     });
     const folga = 8;
-    // anel elíptico: aproveita toda a área do palco (sobra menos tela vazia)
-    const rx = Math.max(84, Math.min(w / 2 - satW / 2 - folga, w * 0.42));
-    const ry = Math.max(84, Math.min(h / 2 - satH / 2 - folga, h * 0.46));
-    palco.style.setProperty('--kz-rx', String(Math.round(rx)));
-    palco.style.setProperty('--kz-ry', String(Math.round(ry)));
-    // o disco central encolhe para caber dentro do anel, sem cobrir os satélites,
-    // mantendo proporções equilibradas no desktop e no celular
-    const folgaDisco = 12;
-    const teto = w < 760 ? 300 : 480;
-    const interior = Math.min(rx - satW / 2, ry - satH / 2) - folgaDisco;
-    const diametro = Math.round(Math.max(150, Math.min(teto, 2 * interior)));
-    palco.style.setProperty('--kz-foco-d', `${diametro}px`);
-    return { w, h, cx: w / 2, cy: h / 2, rx, ry, raio: Math.min(rx, ry) };
+    const raio = Math.max(
+      84,
+      Math.min(w / 2 - satW / 2 - folga, h / 2 - satH / 2 - folga, w * 0.42, h * 0.46)
+    );
+    palco.style.setProperty('--kz-r', String(Math.round(raio)));
+    if (w < 760) {
+      // o disco central encolhe para caber dentro do anel, sem cobrir os satélites
+      const diametro = Math.round(Math.max(112, Math.min(300, 2 * (raio - satW / 2 - 12))));
+      palco.style.setProperty('--kz-foco-mob', `${diametro}px`);
+    } else {
+      palco.style.removeProperty('--kz-foco-mob');
+    }
+    return { w, h, cx: w / 2, cy: h / 2, raio };
   }
 
   function posicionarSatelites() {
     const anel = $('kz-anel');
-    const { cx, cy, rx, ry } = medidasPalco();
+    const { cx, cy, raio } = medidasPalco();
 
     const sats = anel.querySelectorAll('.kz-sat');
     sats.forEach((sat, i) => {
       const rad = ((satAngs[i] ?? 0) * Math.PI) / 180;
-      sat.style.left = `${cx + rx * Math.cos(rad)}px`;
-      sat.style.top = `${cy + ry * Math.sin(rad)}px`;
+      sat.style.left = `${cx + raio * Math.cos(rad)}px`;
+      sat.style.top = `${cy + raio * Math.sin(rad)}px`;
     });
     desenharLinhas();
   }
@@ -541,7 +539,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
 
     let svgAninhadoLocal = '';
     linhasPts.forEach((pt) => {
-      svgAninhadoLocal += `<line class="kz-linha" pathLength="1" x1="${cx}" y1="${cy}" x2="${pt.x}" y2="${pt.y}" />`;
+      svgAninhadoLocal += `<line class="kz-linha" x1="${cx}" y1="${cy}" x2="${pt.x}" y2="${pt.y}" />`;
       svgAninhadoLocal += `<circle class="kz-linha__pt" cx="${pt.x}" cy="${pt.y}" r="3.5" />`;
     });
     if (linhasSvg) {
@@ -614,18 +612,12 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   function renderComTransicao(id) {
     clearTimeout(trocaT1);
     clearTimeout(trocaT2);
-    // 1) destaca o card escolhido (feedback tipo "seleção de personagem")
-    document.querySelectorAll('#kz-anel .kz-sat--escolhido').forEach((s) => s.classList.remove('kz-sat--escolhido'));
-    const escolhido = document.querySelector(`#kz-anel .kz-sat[data-id="${CSS.escape(id)}"]`);
-    if (escolhido) escolhido.classList.add('kz-sat--escolhido');
-    // 2) o foco antigo sai em quadros…
     palco.classList.add('kz-troca--out');
     trocaT1 = setTimeout(() => {
-      // 3) o novo entra com quadros intermediários (keyframes kzFocoTroca/kzSatTroca)
       render(id);
       palco.classList.remove('kz-troca--out');
       palco.classList.add('kz-troca--in');
-      trocaT2 = setTimeout(() => palco.classList.remove('kz-troca--in'), 1150);
+      trocaT2 = setTimeout(() => palco.classList.remove('kz-troca--in'), 700);
     }, 230);
   }
 
@@ -950,7 +942,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     stroke-linejoin: round;
   }
   .kz-rail__btn:hover:not(:disabled) { background: #efe7d3; color: #274736; transform: translateY(-1px); }
-  .kz-rail__btn:focus-visible { outline: 2px solid #b26a7c; outline-offset: 2px; }
+  .kz-rail__btn:focus-visible { outline: 2px solid #a03a54; outline-offset: 2px; }
   .kz-rail__btn:disabled { opacity: 0.38; cursor: default; }
 
   /* ---------- pesquisa ---------- */
@@ -972,8 +964,8 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   }
   .kz-filtro:hover { background: #e5dcc2; color: #26332b; border-color: #d2c6a0; }
   .kz-filtro[aria-selected="true"] {
-    background: #b26a7c;
-    border-color: #b26a7c;
+    background: #a03a54;
+    border-color: #a03a54;
     color: #fffdf8;
     box-shadow: 0 2px 8px rgba(73, 107, 84, 0.3);
   }
@@ -1092,16 +1084,16 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-card {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    width: 252px;
-    padding: 0.55rem 0.8rem 0.55rem 0.55rem;
+    gap: 0.6rem;
+    width: 218px;
+    padding: 0.5rem 0.65rem 0.5rem 0.5rem;
     background: #fffdf8;
     border: 1px solid #e8dfc9;
     border-radius: 14px;
     box-shadow: 0 3px 12px rgba(64, 52, 28, 0.07);
     cursor: pointer;
     text-align: left;
-    scroll-margin-top: 200px;
+    scroll-margin-top: 96px;
     scroll-margin-bottom: 24px;
     transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
   }
@@ -1113,9 +1105,9 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   }
   .kz-card__foto {
     flex: 0 0 auto;
-    width: 80px;
-    height: 80px;
-    border-radius: 13px;
+    width: 54px;
+    height: 54px;
+    border-radius: 10px;
     overflow: hidden;
     background: #efe7d3;
     display: flex;
@@ -1124,7 +1116,6 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   }
   .kz-card__foto img { width: 100%; height: 100%; object-fit: cover; }
   .kz-card__foto .kz-retrato { width: 100%; height: 100%; }
-  .kz-card__foto .kz-retrato--placeholder { font-size: 1.35rem; }
   .kz-card__txt { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
   .kz-card__rot { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: #9a8c64; }
   .kz-card__nome {
@@ -1161,13 +1152,11 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     overflow: hidden;
     border-radius: 10px;
     background: #efe7d3;
-    width: 100%;
-    height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
   }
-  .kz-retrato img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; display: block; }
+  .kz-retrato img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .kz-retrato--placeholder {
     color: #a8935a;
     font-family: var(--fonte-titulo);
@@ -1177,7 +1166,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(150deg, #dc93a7, #b26a7c);
+    background: linear-gradient(150deg, #d36a86, #a03a54);
     opacity: 0.85;
     border-radius: 10px;
   }
@@ -1193,7 +1182,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     justify-content: center;
     width: 100%;
     height: 100%;
-    background: linear-gradient(150deg, #dc93a7, #b26a7c);
+    background: linear-gradient(150deg, #d36a86, #a03a54);
     color: #efe7d3;
     font-family: var(--fonte-titulo);
     font-weight: 600;
@@ -1204,7 +1193,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-centro { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 3; display: flex; align-items: center; justify-content: center; }
   .kz-foco {
     position: relative;
-    width: var(--kz-foco-d, 440px);
+    width: clamp(470px, 62%, 600px);
     aspect-ratio: 1 / 1;
     border-radius: 50%;
     background: radial-gradient(circle at 50% 38%, #fffdf4 0%, #f5edda 55%, #e7dbc0 100%);
@@ -1213,11 +1202,11 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-end;
-    gap: 0.15rem;
+    justify-content: center;
+    gap: 0.3rem;
     text-align: center;
-    padding: 0 1rem 4.5%;
-    scroll-margin-top: 200px;
+    padding: 1.2rem;
+    scroll-margin-top: 96px;
   }
   .kz-foco[data-tem-foto="1"] {
     border-color: #d9b96a;
@@ -1231,26 +1220,8 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     border: 1px dashed rgba(179, 160, 106, 0.55);
     pointer-events: none;
   }
-  /* véu suave para o texto ficar legível sobre a foto grande */
-  .kz-foco::before {
-    content: '';
-    position: absolute;
-    left: 50%; bottom: 3%;
-    transform: translateX(-50%);
-    width: 82%; height: 42%;
-    background: radial-gradient(115% 130% at 50% 118%, rgba(48, 26, 38, 0.6) 0%, rgba(48, 26, 38, 0.24) 52%, rgba(48, 26, 38, 0) 78%);
-    border-radius: 50%;
-    pointer-events: none;
-    z-index: 2;
-  }
   .kz-foco__selo {
     display: inline-block;
-    position: absolute;
-    top: 5.5%;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 3;
-    white-space: nowrap;
     font-size: 0.72rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -1258,12 +1229,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     color: #a8935a;
   }
   .kz-foco__foto {
-    position: absolute;
-    top: 3.2%;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 1;
-    width: 93%;
+    width: 46%;
     aspect-ratio: 1 / 1;
     border-radius: 50%;
     overflow: hidden;
@@ -1276,28 +1242,23 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   }
   .kz-foco[data-tem-foto="1"] .kz-foco__foto { border-color: #d9b96a; }
   .kz-foco__foto img { width: 100%; height: 100%; object-fit: cover; }
-  .kz-avt--foco { font-size: 4.8rem; }
+  .kz-avt--foco { font-size: 3.1rem; }
   .kz-foco__nome {
     margin: 0;
-    position: relative;
-    z-index: 3;
     font-family: var(--fonte-titulo);
-    font-size: clamp(1.35rem, 2.7vmin, 1.85rem);
+    font-size: clamp(1.5rem, 3vmin, 2.05rem);
     font-weight: 600;
-    color: #fffdf8;
-    text-shadow: 0 2px 12px rgba(48, 26, 38, 0.65);
+    color: #26332b;
     line-height: 1.12;
-    max-width: 78%;
+    max-width: 88%;
   }
-  .kz-foco__anos { margin: 0; position: relative; z-index: 3; font-size: 0.95rem; color: rgba(255, 250, 248, 0.95); text-shadow: 0 1px 8px rgba(48, 26, 38, 0.6); }
-  .kz-foco__ger { margin: 0; position: relative; z-index: 3; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255, 243, 246, 0.92); text-shadow: 0 1px 8px rgba(48, 26, 38, 0.6); font-weight: 700; }
+  .kz-foco__anos { margin: 0; font-size: 1.05rem; color: #5d6a5f; }
+  .kz-foco__ger { margin: 0; font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; color: #a8935a; font-weight: 700; }
   .kz-foco__bio, .kz-foco__orn { display: none; }
   .kz-foco__det {
-    margin-top: 0.32rem;
-    position: relative;
-    z-index: 3;
-    border: 1px solid #b26a7c;
-    background: #b26a7c;
+    margin-top: 0.18rem;
+    border: 1px solid #a03a54;
+    background: #a03a54;
     color: #f6f2e7;
     border-radius: 999px;
     padding: 0.3rem 0.8rem;
@@ -1320,7 +1281,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     flex-wrap: wrap;
   }
   .kz-rodape__dica { margin: 0; font-size: 0.78rem; color: #8a7d5c; max-width: 46ch; }
-  .kz-rodape__cont { margin: 0; font-size: 0.78rem; font-weight: 600; color: #b26a7c; }
+  .kz-rodape__cont { margin: 0; font-size: 0.78rem; font-weight: 600; color: #a03a54; }
 
   /* ---------- painel de detalhes ---------- */
   .kz-painel {
@@ -1371,12 +1332,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-painel__hero {
     position: relative;
     margin: -0.55rem -0.55rem 0.85rem;
-    padding: 1rem 1rem 1.05rem;
-    min-height: 300px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
+    padding: 1.3rem 1rem 1rem;
     border-radius: 14px;
     text-align: center;
     overflow: hidden;
@@ -1388,7 +1344,6 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-painel__crest {
     position: absolute;
     top: -1.6rem; right: -0.5rem;
-    z-index: 2;
     font-family: var(--fonte-jp);
     font-size: 6.4rem;
     line-height: 1;
@@ -1404,35 +1359,23 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     pointer-events: none;
     opacity: 0.9;
   }
-  /* véu suave para o texto ficar legível sobre a foto grande do painel */
-  .kz-painel__hero::before {
-    content: '';
-    position: absolute;
-    left: 0; right: 0; bottom: 0;
-    height: 58%;
-    background: linear-gradient(180deg, rgba(43, 22, 34, 0) 0%, rgba(43, 22, 34, 0.3) 42%, rgba(43, 22, 34, 0.64) 100%);
-    pointer-events: none;
-    z-index: 2;
-  }
   .kz-painel__foto {
-    position: absolute;
-    inset: 0;
-    width: 100%; height: 100%;
-    margin: 0;
-    border-radius: 13px;
-    border: 0;
-    box-shadow: inset 0 0 0 3px rgba(217, 185, 106, 0.3);
+    position: relative;
+    width: 80px; height: 80px;
+    margin: 0.1rem auto 0.6rem;
+    border-radius: 50%;
+    border: 2px solid #d9b96a;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), inset 0 0 0 3px rgba(217, 185, 106, 0.3);
     overflow: hidden;
     background: #efe7d3;
     display: flex; align-items: center; justify-content: center;
-    z-index: 1;
   }
   .kz-painel__foto img { width: 100%; height: 100%; object-fit: cover; }
-  .kz-avt--painel { font-size: 3.6rem; }
-  .kz-painel__hero h3 { margin: 0; position: relative; z-index: 3; font-family: var(--fonte-titulo); font-size: 1.3rem; font-weight: 600; color: #fffdf8; text-shadow: 0 2px 12px rgba(43, 22, 34, 0.65); line-height: 1.15; }
-  .kz-painel__anos { margin: 0.24rem 0 0; position: relative; z-index: 3; font-size: 0.8rem; color: rgba(255, 250, 248, 0.95); text-shadow: 0 1px 8px rgba(43, 22, 34, 0.6); }
-  .kz-painel__ger { margin: 0.12rem 0 0; position: relative; z-index: 3; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: #f2dfae; text-shadow: 0 1px 8px rgba(43, 22, 34, 0.6); }
-  .kz-painel__meta { position: relative; z-index: 3; display: flex; justify-content: center; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.62rem; }
+  .kz-avt--painel { font-size: 1.6rem; }
+  .kz-painel__hero h3 { margin: 0; font-family: var(--fonte-titulo); font-size: 1.3rem; font-weight: 600; color: #f6f2e7; line-height: 1.15; }
+  .kz-painel__anos { margin: 0.24rem 0 0; font-size: 0.8rem; color: rgba(243, 239, 228, 0.85); }
+  .kz-painel__ger { margin: 0.12rem 0 0; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: #d9b96a; }
+  .kz-painel__meta { position: relative; display: flex; justify-content: center; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.62rem; }
   .kz-painel__chip {
     display: inline-flex; align-items: center; gap: 0.3rem;
     border: 1px solid rgba(217, 185, 106, 0.6);
@@ -1516,7 +1459,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     box-shadow: 0 6px 16px rgba(46, 40, 22, 0.12);
     outline: none;
   }
-  .kz-mini__foto { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; background: #efe7d3; display: flex; align-items: center; justify-content: center; border: 1.5px solid #efe7d3; }
+  .kz-mini__foto { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: #efe7d3; display: flex; align-items: center; justify-content: center; border: 1.5px solid #efe7d3; }
   .kz-mini__foto img { width: 100%; height: 100%; object-fit: cover; }
   .kz-mini__foto .kz-avt { font-size: 0.75rem; }
   .kz-mini__txt { display: flex; flex-direction: column; gap: 0.02rem; min-width: 0; flex: 1; }
@@ -1555,7 +1498,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     background: #fdfbf4;
     outline: none;
   }
-  .kz-relacao-escolhas input:focus { border-color: #dc93a7; }
+  .kz-relacao-escolhas input:focus { border-color: #d36a86; }
   .kz-relacao-resultado { margin: 1rem 0; padding: 0.9rem 1rem; background: #f6f1e2; border-radius: 13px; font-size: 0.88rem; line-height: 1.6; min-height: 2.6rem; color: #4c574d; }
   .kz-rel-caminho { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.15rem; margin-top: 0.4rem; }
   .kz-rel-caminho small { color: #a8935a; font-size: 0.7rem; }
@@ -1580,7 +1523,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   /* ---------- Roda da família ---------- */
   .kz-rod {
     position: relative;
-    height: clamp(620px, calc(100vh - 330px), 780px);
+    height: 780px;
     min-width: 0;
     overflow: hidden;
     display: block;
@@ -1589,8 +1532,8 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-rod__orbit {
     position: absolute;
     top: 50%; left: 50%;
-    width: calc(var(--kz-rx, 200) * 2px);
-    height: calc(var(--kz-ry, 200) * 2px);
+    width: calc(var(--kz-r, 200) * 2px);
+    height: calc(var(--kz-r, 200) * 2px);
     transform: translate(-50%, -50%);
     border-radius: 50%;
     border: 1.5px solid rgba(179, 160, 106, 0.6);
@@ -1617,15 +1560,15 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-sat {
     position: absolute;
     transform: translate(-50%, -50%);
-    width: 116px;
+    width: 92px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.12rem;
+    gap: 0.15rem;
     background: #fffdf8;
     border: 1.5px solid #e0d2a8;
     border-radius: 15px;
-    padding: 0.36rem 0.36rem 0.44rem;
+    padding: 0.3rem 0.25rem 0.38rem;
     box-shadow: 0 6px 18px rgba(64, 52, 28, 0.16);
     text-align: center;
     cursor: pointer;
@@ -1637,16 +1580,14 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     border-color: #c8b075;
     outline: none;
   }
-  .kz-sat--mais { background: #f0eadb; color: #5d6a5f; min-height: 145px; justify-content: center; gap: 0.35rem; }
-  .kz-sat--mais .kz-sat__nome { font-size: 0.68rem; }
-  .kz-sat--mais .kz-sat__mais { width: 46px; height: 46px; font-size: 1.6rem; }
-  .kz-sat__rot { font-size: 0.56rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: #a8935a; }
-  .kz-sat__foto { width: calc(100% - 0.16rem); height: 78px; border-radius: 12px; overflow: hidden; border: 2px solid #efe7d3; background: #ece4d2; flex: 0 0 auto; }
+  .kz-sat--mais { background: #f0eadb; color: #5d6a5f; }
+  .kz-sat__rot { font-size: 0.52rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: #a8935a; }
+  .kz-sat__foto { width: 46px; height: 46px; border-radius: 50%; overflow: hidden; border: 2px solid #efe7d3; background: #ece4d2; flex: 0 0 auto; }
   .kz-sat__foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .kz-sat__foto .kz-retrato--placeholder { width: 100%; height: 100%; background: #f3ead4; color: #8a7d5c; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.35rem; }
-  .kz-sat__nome { font-size: 0.74rem; font-weight: 700; color: #26332b; line-height: 1.18; max-width: 100%; overflow-wrap: anywhere; }
-  .kz-sat__anos { font-size: 0.62rem; color: #6c6248; }
-  .kz-sat__mais { width: 26px; height: 26px; border-radius: 50%; background: #dc93a7; color: #fffdf8; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+  .kz-sat__foto .kz-retrato--placeholder { width: 100%; height: 100%; background: #f3ead4; color: #8a7d5c; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.7rem; }
+  .kz-sat__nome { font-size: 0.68rem; font-weight: 700; color: #26332b; line-height: 1.15; max-width: 88px; }
+  .kz-sat__anos { font-size: 0.55rem; color: #6c6248; }
+  .kz-sat__mais { width: 26px; height: 26px; border-radius: 50%; background: #d36a86; color: #fffdf8; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
   .kz-sat[aria-hidden="true"] { opacity: 0; pointer-events: none; }
 
   .kz-rod__topo { position: absolute; top: 0.9rem; right: 1rem; display: flex; align-items: center; gap: 0.6rem; z-index: 5; }
@@ -1657,7 +1598,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     background: #efe7d3; border: 1px solid #e6ddc7; border-radius: 999px; padding: 0.25rem 0.7rem; cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease;
   }
-  .kz-rod__navbtn:hover { background: #b26a7c; color: #fff; border-color: #b26a7c; }
+  .kz-rod__navbtn:hover { background: #a03a54; color: #fff; border-color: #a03a54; }
   .kz-rod__navbtn:disabled { opacity: 0.4; cursor: default; }
 
   .kz-rod__rodape { position: absolute; bottom: 0.8rem; left: 0.9rem; right: 0.9rem; display: flex; align-items: center; justify-content: space-between; z-index: 5; font-size: 0.72rem; color: #6c6248; }
@@ -1665,7 +1606,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
 
   .kz-linha { stroke: #b3a06a; stroke-width: 1.2; fill: none; stroke-opacity: 0.7; }
   .kz-linha__pt { fill: #9a8c64; }
-  .kz-foco__det { background: #b26a7c; }
+  .kz-foco__det { background: #a03a54; }
   .kz-foco__det:hover { background: #38553f; }
 
   /* ===================== KAWAII — fofinho ❀ ===================== */
@@ -1673,7 +1614,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     position: relative;
     font-family: 'Zen Maru Gothic', var(--fonte-corpo, 'Segoe UI', sans-serif);
     background:
-      radial-gradient(circle at 92% 8%, rgba(244, 186, 198, 0.28), transparent 44%),
+      radial-gradient(circle at 92% 8%, rgba(243, 169, 184, 0.28), transparent 44%),
       radial-gradient(circle at 4% 96%, rgba(191, 227, 205, 0.4), transparent 46%),
       radial-gradient(circle at 96% 88%, rgba(246, 211, 139, 0.28), transparent 38%),
       #fdf6ef;
@@ -1686,8 +1627,8 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     animation: kzFloaty 6.5s ease-in-out infinite alternate;
     opacity: 0.75;
   }
-  .kz-floaty--1 { top: 4%; left: 2%; font-size: 28px; color: #eeb7c2; }
-  .kz-floaty--2 { top: 12%; right: 4%; font-size: 22px; color: #e0a5b2; animation-delay: -1.4s; }
+  .kz-floaty--1 { top: 4%; left: 2%; font-size: 28px; color: #e9a3b2; }
+  .kz-floaty--2 { top: 12%; right: 4%; font-size: 22px; color: #d4788e; animation-delay: -1.4s; }
   .kz-floaty--3 { top: 44%; right: 2%; font-size: 24px; color: #e4b95b; animation-delay: -2.8s; }
   .kz-floaty--4 { bottom: 12%; left: 3%; font-size: 26px; color: #9fdcb8; animation-delay: -4s; }
   .kz-floaty--5 { bottom: 26%; right: 30%; font-size: 20px; color: #c3aede; animation-delay: -5.2s; }
@@ -1708,13 +1649,13 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-hero__textos h1 {
     font-family: 'Zen Maru Gothic', var(--fonte-titulo), serif;
     font-weight: 900;
-    background: linear-gradient(175deg, #ffffff 10%, #fbd9de 48%, #e8aebc 100%);
+    background: linear-gradient(175deg, #ffffff 10%, #fbd9de 48%, #eda0b0 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
     letter-spacing: 0.035em;
     text-shadow: none;
-    filter: drop-shadow(0 3px 14px rgba(238, 178, 190, 0.245));
+    filter: drop-shadow(0 3px 14px rgba(237, 160, 176, 0.35));
   }
   .kz-hero__sub {
     font-family: 'Zen Maru Gothic', var(--fonte-titulo), serif;
@@ -1730,7 +1671,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     background: #fffdf6;
     border: 1.5px solid #f2dcd0;
     border-radius: 22px;
-    box-shadow: 0 8px 24px rgba(221, 152, 168, 0.14);
+    box-shadow: 0 8px 24px rgba(214, 121, 143, 0.14);
   }
   .kz-rail__btn {
     font-family: 'Zen Maru Gothic', var(--fonte-corpo), sans-serif;
@@ -1738,22 +1679,22 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     border-radius: 16px;
     transition: background 0.22s cubic-bezier(0.2, 1.5, 0.4, 1), color 0.2s, transform 0.22s cubic-bezier(0.2, 1.5, 0.4, 1);
   }
-  .kz-rail__btn:hover:not(:disabled) { background: #ffe4ea; color: #b06b7e; transform: translateY(-2px) rotate(-1.2deg); }
-  .kz-rail__btn:focus-visible { outline: 2px solid #e0a5b2; outline-offset: 2px; }
+  .kz-rail__btn:hover:not(:disabled) { background: #ffe4ea; color: #a3405f; transform: translateY(-2px) rotate(-1.2deg); }
+  .kz-rail__btn:focus-visible { outline: 2px solid #d4788e; outline-offset: 2px; }
 
   /* busca de doces */
   .kz-busca {
-    border: 2px solid #f4d8dc;
-    box-shadow: 0 6px 18px rgba(222, 153, 169, 0.16);
+    border: 2px solid #f2cdd2;
+    box-shadow: 0 6px 18px rgba(217, 127, 148, 0.16);
     background: #fffdfa;
   }
   .kz-busca:focus-within {
-    border-color: #eebac3;
-    box-shadow: 0 0 0 4px rgba(235, 182, 192, 0.28), 0 10px 26px rgba(222, 153, 169, 0.22);
+    border-color: #e8a4b0;
+    box-shadow: 0 0 0 4px rgba(232, 164, 176, 0.28), 0 10px 26px rgba(217, 127, 148, 0.22);
   }
-  .kz-busca svg { stroke: #dfa4b1; }
+  .kz-busca svg { stroke: #d98d9c; }
   .kz-busca input::placeholder { color: #cf9d99; font-style: italic; }
-  .kz-sugestoes { border-radius: 18px; border: 1.5px solid #f4d8dc; box-shadow: 0 16px 40px rgba(221, 152, 168, 0.22); }
+  .kz-sugestoes { border-radius: 18px; border: 1.5px solid #f2cdd2; box-shadow: 0 16px 40px rgba(214, 121, 143, 0.22); }
   .kz-sugestoes li button:hover, .kz-sugestoes li button:focus-visible { background: #ffeef1; }
 
   /* chips de filtro */
@@ -1761,95 +1702,95 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     font-family: 'Zen Maru Gothic', var(--fonte-corpo), sans-serif;
     background: #fffdf6;
     border: 1.5px solid #ecdfd0;
-    box-shadow: 0 2px 6px rgba(222, 153, 169, 0.08);
+    box-shadow: 0 2px 6px rgba(217, 127, 148, 0.08);
   }
-  .kz-filtro:hover { background: #ffeef1; border-color: #f0d3d8; color: #b06b7e; transform: translateY(-1px); }
+  .kz-filtro:hover { background: #ffeef1; border-color: #eec3c9; color: #a3405f; transform: translateY(-1px); }
   .kz-filtro[aria-selected="true"] {
-    background: linear-gradient(180deg, #eeb2c0 0%, #dc93a7 100%);
-    border-color: #dc93a7;
+    background: linear-gradient(180deg, #e98ba0 0%, #d36a86 100%);
+    border-color: #d36a86;
     color: #fffdfa;
-    box-shadow: 0 4px 14px rgba(218, 141, 160, 0.315);
+    box-shadow: 0 4px 14px rgba(211, 106, 134, 0.45);
   }
-  .kz-filtro[role="tab"]:focus-visible { outline: 2px solid #e0a5b2; outline-offset: 1px; }
+  .kz-filtro[role="tab"]:focus-visible { outline: 2px solid #d4788e; outline-offset: 1px; }
 
   /* palco pêssego com bolinhas */
   .kz-palco {
     background:
-      radial-gradient(circle, rgba(222, 153, 169, 0.12) 1.3px, transparent 1.6px) 0 0 / 22px 22px,
-      radial-gradient(circle at 86% 12%, rgba(244, 186, 198, 0.21), transparent 46%),
+      radial-gradient(circle, rgba(217, 127, 148, 0.12) 1.3px, transparent 1.6px) 0 0 / 22px 22px,
+      radial-gradient(circle at 86% 12%, rgba(243, 169, 184, 0.3), transparent 46%),
       radial-gradient(circle at 8% 88%, rgba(191, 227, 205, 0.4), transparent 46%),
       linear-gradient(180deg, #fff9f3 0%, #fdeee4 100%);
     border: 2px solid #f3ddd0;
     border-radius: 26px;
-    box-shadow: 0 14px 44px rgba(221, 152, 168, 0.2), inset 0 1px 0 #fffdfa;
+    box-shadow: 0 14px 44px rgba(214, 121, 143, 0.2), inset 0 1px 0 #fffdfa;
   }
   .kz-palco::before {
-    background-image: radial-gradient(circle at 50% 100%, transparent 22%, rgba(222, 153, 169, 0.09) 23%, rgba(222, 153, 169, 0.09) 25%, transparent 26%, transparent 33%, rgba(222, 153, 169, 0.075) 34%, rgba(222, 153, 169, 0.075) 36%, transparent 37%);
+    background-image: radial-gradient(circle at 50% 100%, transparent 22%, rgba(217, 127, 148, 0.09) 23%, rgba(217, 127, 148, 0.09) 25%, transparent 26%, transparent 33%, rgba(217, 127, 148, 0.075) 34%, rgba(217, 127, 148, 0.075) 36%, transparent 37%);
   }
   .kz-rod__tit {
     font-family: 'Zen Maru Gothic', var(--fonte-titulo), serif;
     font-weight: 800;
-    color: #b06b7e;
+    color: #a3405f;
     letter-spacing: 0.04em;
   }
   .kz-rod__navbtn {
     font-family: 'Zen Maru Gothic', var(--fonte-corpo), sans-serif;
-    color: #b06b7e;
+    color: #a3405f;
     background: #fffdfa;
-    border: 1.5px solid #f0d3d8;
-    box-shadow: 0 2px 6px rgba(222, 153, 169, 0.14);
+    border: 1.5px solid #eec3c9;
+    box-shadow: 0 2px 6px rgba(217, 127, 148, 0.14);
   }
-  .kz-rod__navbtn:hover { background: linear-gradient(180deg, #eeb2c0, #dc93a7); color: #fffdfa; border-color: #dc93a7; }
+  .kz-rod__navbtn:hover { background: linear-gradient(180deg, #e98ba0, #d36a86); color: #fffdfa; border-color: #d36a86; }
   .kz-rod__rodape { color: #8a6258; font-family: 'Zen Maru Gothic', var(--fonte-corpo), sans-serif; }
-  .kz-rod__rodape strong { color: #8a5566; }
+  .kz-rod__rodape strong { color: #7c3b4c; }
 
   /* anel orbital rosê */
   .kz-rod__orbit {
     border: 2px solid #f0c3ca;
     background: radial-gradient(circle, rgba(248, 213, 220, 0.45) 62%, rgba(255, 255, 255, 0) 100%);
-    box-shadow: inset 0 0 70px rgba(244, 186, 198, 0.28);
+    box-shadow: inset 0 0 70px rgba(243, 169, 184, 0.4);
   }
-  .kz-rod__orbit::before { border: 1.5px dashed rgba(235, 182, 192, 0.42); }
+  .kz-rod__orbit::before { border: 1.5px dashed rgba(232, 164, 176, 0.6); }
   .kz-rod__orbit::after { border: 1.5px dotted rgba(159, 220, 184, 0.55); }
-  .kz-linha { stroke: #e3b3bc; stroke-width: 1.8; stroke-linecap: round; }
-  .kz-linha__pt { fill: #fff5f3; stroke: #e3b3bc; stroke-width: 1.6; }
+  .kz-linha { stroke: #dfa0ac; stroke-width: 1.8; stroke-linecap: round; }
+  .kz-linha__pt { fill: #fff5f3; stroke: #dfa0ac; stroke-width: 1.6; }
 
   /* disco central — pêssego corado */
   .kz-foco {
     background: radial-gradient(circle at 50% 30%, #fffaf0 0%, #fce0d4 46%, #f5c0ae 84%, #ecab99 100%);
     border: 3px solid #fffdfa;
-    box-shadow: 0 22px 48px rgba(221, 152, 168, 0.252), 0 0 0 5px #f7d0c7, 0 0 0 9px rgba(255, 253, 250, 0.78), inset 0 -8px 18px rgba(188, 108, 96, 0.2), inset 0 5px 12px #fffdfa;
+    box-shadow: 0 22px 48px rgba(214, 121, 143, 0.36), 0 0 0 5px #f7d0c7, 0 0 0 9px rgba(255, 253, 250, 0.78), inset 0 -8px 18px rgba(188, 108, 96, 0.2), inset 0 5px 12px #fffdfa;
   }
-  .kz-foco::after { border: 2px dashed rgba(222, 153, 169, 0.385); inset: 9px; }
+  .kz-foco::after { border: 2px dashed rgba(217, 127, 148, 0.55); inset: 9px; }
   .kz-foco[data-tem-foto="1"] {
     border-color: #fffdfa;
-    box-shadow: 0 22px 52px rgba(221, 152, 168, 0.294), 0 0 0 5px #f5c8d1, 0 0 0 9px rgba(255, 253, 250, 0.78), inset 0 -8px 18px rgba(188, 108, 96, 0.22), inset 0 5px 12px #fffdfa;
+    box-shadow: 0 22px 52px rgba(214, 121, 143, 0.42), 0 0 0 5px #f2a9b8, 0 0 0 9px rgba(255, 253, 250, 0.78), inset 0 -8px 18px rgba(188, 108, 96, 0.22), inset 0 5px 12px #fffdfa;
   }
-  .kz-foco[data-tem-foto="1"]::after { border-color: rgba(218, 141, 160, 0.42); }
+  .kz-foco[data-tem-foto="1"]::after { border-color: rgba(211, 106, 134, 0.6); }
   .kz-foco__selo {
     font-family: 'Zen Maru Gothic', var(--fonte-corpo), sans-serif;
-    background: linear-gradient(180deg, #eeb2c0, #dc93a7);
+    background: linear-gradient(180deg, #e98ba0, #d36a86);
     color: #fffdfa;
     border-radius: 999px;
     padding: 0.34rem 1.05rem;
-    box-shadow: 0 4px 12px rgba(218, 141, 160, 0.224);
-    transform: translateX(-50%) rotate(-2deg);
+    box-shadow: 0 4px 12px rgba(211, 106, 134, 0.45);
+    transform: rotate(-2deg);
   }
   .kz-foco__nome {
     font-family: 'Zen Maru Gothic', var(--fonte-titulo), serif;
     font-weight: 900;
-    color: #fffdf8;
+    color: #4f333e;
   }
-  .kz-foco__anos { color: rgba(255, 250, 248, 0.95); font-weight: 500; }
-  .kz-foco__ger { color: rgba(255, 240, 244, 0.92); font-weight: 700; }
+  .kz-foco__anos { color: #a5716d; font-weight: 500; }
+  .kz-foco__ger { color: #d15f7f; font-weight: 700; }
   .kz-foco__foto {
-    position: absolute;
+    position: relative;
     border: 4px solid #fffdfa;
-    box-shadow: 0 10px 24px rgba(221, 152, 168, 0.245), 0 0 0 2px #f5c8d1;
+    box-shadow: 0 10px 24px rgba(214, 121, 143, 0.35), 0 0 0 2px #f2a9b8;
     background: #fde3d7;
   }
-  .kz-foco[data-tem-foto="1"] .kz-foco__foto { box-shadow: 0 12px 26px rgba(218, 141, 160, 0.28), 0 0 0 2px #dc93a7; }
-  .kz-avt--foco { color: #d992a6; }
+  .kz-foco[data-tem-foto="1"] .kz-foco__foto { box-shadow: 0 12px 26px rgba(211, 106, 134, 0.4), 0 0 0 2px #d36a86; }
+  .kz-avt--foco { color: #d15f7f; }
   /* bochechas coradas no placeholder */
   .kz-foco__foto::before, .kz-foco__foto::after {
     content: '';
@@ -1858,7 +1799,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     width: 16%;
     height: 10%;
     border-radius: 50%;
-    background: rgba(244, 162, 178, 0.385);
+    background: rgba(244, 130, 152, 0.55);
     filter: blur(2px);
     pointer-events: none;
   }
@@ -1866,16 +1807,16 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-foco__foto::after { right: 20%; }
   .kz-foco__det {
     font-family: 'Zen Maru Gothic', var(--fonte-corpo), sans-serif;
-    background: linear-gradient(180deg, #eeb2c0 0%, #dc93a7 100%);
+    background: linear-gradient(180deg, #e98ba0 0%, #d36a86 100%);
     border: 0;
     color: #fffdfa;
     padding: 0.48rem 1.25rem;
     border-radius: 999px;
-    box-shadow: 0 6px 16px rgba(218, 141, 160, 0.315);
+    box-shadow: 0 6px 16px rgba(211, 106, 134, 0.45);
     transition: transform 0.2s cubic-bezier(0.2, 1.6, 0.4, 1), box-shadow 0.2s, filter 0.2s;
   }
-  .kz-foco__det:hover { background: linear-gradient(180deg, #f2bec8, #e2a2b2); transform: translateY(-2px) scale(1.04); box-shadow: 0 10px 22px rgba(218, 141, 160, 0.35); filter: brightness(1.04); }
-  .kz-foco__det:focus-visible { outline: 2px solid #b06b7e; outline-offset: 2px; }
+  .kz-foco__det:hover { background: linear-gradient(180deg, #ee9cae, #da7592); transform: translateY(-2px) scale(1.04); box-shadow: 0 10px 22px rgba(211, 106, 134, 0.5); filter: brightness(1.04); }
+  .kz-foco__det:focus-visible { outline: 2px solid #a3405f; outline-offset: 2px; }
 
   /* satélites doces, coloridos por parentesco */
   .kz-sat {
@@ -1883,13 +1824,13 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     background: #fffdfa;
     border: 2px solid #efd9cd;
     border-radius: 20px;
-    box-shadow: 0 7px 17px rgba(221, 152, 168, 0.16);
+    box-shadow: 0 7px 17px rgba(214, 121, 143, 0.16);
     transition: transform 0.22s cubic-bezier(0.2, 1.6, 0.4, 1), box-shadow 0.22s, border-color 0.2s;
   }
   .kz-sat:hover, .kz-sat:focus-visible {
     transform: translate(-50%, -50%) scale(1.09) rotate(-1.4deg);
-    box-shadow: 0 13px 28px rgba(221, 152, 168, 0.21);
-    border-color: #ecc2bd;
+    box-shadow: 0 13px 28px rgba(214, 121, 143, 0.3);
+    border-color: #e7b3ac;
     outline: none;
   }
   .kz-sat__rot {
@@ -1912,42 +1853,42 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-sat--mais .kz-sat__rot { background: #e4d3f0; color: #5b3d72; }
 
   /* painel de detalhes — dossiê sakura pastel */
-  .kz-painel { box-shadow: 0 16px 44px rgba(221, 152, 168, 0.28), 0 0 0 1.5px #f3d3d3, inset 0 1px 0 #fff; border-radius: 22px; }
+  .kz-painel { box-shadow: 0 16px 44px rgba(214, 121, 143, 0.28), 0 0 0 1.5px #f3d3d3, inset 0 1px 0 #fff; border-radius: 22px; }
   .kz-painel__hero {
     background: radial-gradient(130% 130% at 50% -10%, #ffe4ea 0%, #f8cdd5 55%, #eec0cb 100%);
     border: 1.5px solid #f0b6c1;
     color: #572f3c;
-    box-shadow: inset 0 1px 0 #fff, 0 12px 30px rgba(221, 152, 168, 0.28);
+    box-shadow: inset 0 1px 0 #fff, 0 12px 30px rgba(214, 121, 143, 0.28);
   }
-  .kz-painel__crest { color: rgba(218, 141, 160, 0.28); }
+  .kz-painel__crest { color: rgba(211, 106, 134, 0.28); }
   .kz-painel__onda {
-    background-image: radial-gradient(circle at 50% 0, transparent 33%, rgba(218, 141, 160, 0.18) 34%, rgba(218, 141, 160, 0.18) 36%, transparent 37%, transparent 50%, rgba(218, 141, 160, 0.13) 51%, rgba(218, 141, 160, 0.13) 53%, transparent 54%);
+    background-image: radial-gradient(circle at 50% 0, transparent 33%, rgba(211, 106, 134, 0.18) 34%, rgba(211, 106, 134, 0.18) 36%, transparent 37%, transparent 50%, rgba(211, 106, 134, 0.13) 51%, rgba(211, 106, 134, 0.13) 53%, transparent 54%);
   }
-  .kz-painel__foto { box-shadow: inset 0 0 0 3px rgba(232, 166, 180, 0.245); }
-  .kz-painel__hero h3 { color: #fffdf8; font-family: 'Zen Maru Gothic', var(--fonte-titulo), serif; font-weight: 800; }
-  .kz-painel__anos { color: rgba(255, 250, 248, 0.95); }
-  .kz-painel__ger { color: rgba(255, 240, 244, 0.9); }
+  .kz-painel__foto { border-color: #e58ea1; box-shadow: 0 8px 22px rgba(211, 106, 134, 0.4), inset 0 0 0 3px rgba(229, 142, 161, 0.35); }
+  .kz-painel__hero h3 { color: #4f2e38; font-family: 'Zen Maru Gothic', var(--fonte-titulo), serif; font-weight: 800; }
+  .kz-painel__anos { color: #7c5259; }
+  .kz-painel__ger { color: #c2557a; }
   .kz-painel__chip {
     border-color: rgba(194, 85, 122, 0.5);
-    background: rgba(255, 253, 250, 0.88);
-    color: #b06b7e;
+    background: rgba(255, 253, 250, 0.55);
+    color: #a3405f;
   }
-  .kz-painel__divisor { color: #e0a5b2; }
-  .kz-painel__divisor::before, .kz-painel__divisor::after { background: linear-gradient(90deg, transparent, #f0d3d9, transparent); }
-  .kz-painel__sec h4 { color: #93606d; border-left-color: #e89aae; font-family: 'Zen Maru Gothic', var(--fonte-corpo), sans-serif; }
-  .kz-painel__sec h4 span[aria-hidden] { color: #e0a5b2; }
-  .kz-painel__citacao { border-left-color: #eec9d0; color: #6b4a50; }
+  .kz-painel__divisor { color: #d4788e; }
+  .kz-painel__divisor::before, .kz-painel__divisor::after { background: linear-gradient(90deg, transparent, #eec3cb, transparent); }
+  .kz-painel__sec h4 { color: #8a4b58; border-left-color: #e89aae; font-family: 'Zen Maru Gothic', var(--fonte-corpo), sans-serif; }
+  .kz-painel__sec h4 span[aria-hidden] { color: #d4788e; }
+  .kz-painel__citacao { border-left-color: #e9bcc4; color: #6b4a50; }
   .kz-painel__vida { background: #fff5ef; border-color: #f3d9cf; border-radius: 14px; }
-  .kz-painel__vida-ic { background: #f9e0e5; color: #cd8195; }
-  .kz-painel__vida em { color: #cd8195; }
+  .kz-painel__vida-ic { background: #fad9e0; color: #c2557a; }
+  .kz-painel__vida em { color: #c2557a; }
   .kz-painel__vida p { color: #4a343c; }
   .kz-mini { background: #fffaf6; border-color: #f3ddd1; border-radius: 14px; }
-  .kz-mini:hover, .kz-mini:focus-visible { background: #fdeef0; border-color: #e5b6bf; transform: translateY(-2px); box-shadow: 0 7px 17px rgba(221, 152, 168, 0.2); }
+  .kz-mini:hover, .kz-mini:focus-visible { background: #fdeef0; border-color: #e5b6bf; transform: translateY(-2px); box-shadow: 0 7px 17px rgba(214, 121, 143, 0.2); }
   .kz-mini__foto { border-color: #f3d3c8; }
-  .kz-painel__evs::before { background: linear-gradient(#eec9d0, #f3d9df); }
-  .kz-painel__evs li::before { background: #eab0bd; border-color: #fffdfa; box-shadow: 0 0 0 1.5px #f0d3d9; }
-  .kz-painel__evs strong { color: #b06b7e; }
-  .kz-painel__n { color: #e0a5b2; }
+  .kz-painel__evs::before { background: linear-gradient(#e9bcc4, #f3d9df); }
+  .kz-painel__evs li::before { background: #e58ea1; border-color: #fffdfa; box-shadow: 0 0 0 1.5px #eec3cb; }
+  .kz-painel__evs strong { color: #a3405f; }
+  .kz-painel__n { color: #d4788e; }
 
   @media (prefers-reduced-motion: reduce) {
     .kz-floaty { animation: none !important; }
@@ -1959,11 +1900,11 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-sat.kz-g--m .kz-sat__foto { box-shadow: 0 0 0 2px #a9c6f2; }
   .kz-sat.kz-g--m .kz-retrato--placeholder { background: #e9eef9; color: #3a5a8c; }
   .kz-sat.kz-g--m:hover, .kz-sat.kz-g--m:focus-visible { border-color: #7fa8e0; box-shadow: 0 13px 28px rgba(63, 111, 176, 0.32); }
-  .kz-sat.kz-g--f { border-color: #f4c6cf; box-shadow: 0 7px 17px rgba(221, 152, 168, 0.22); }
-  .kz-sat.kz-g--f .kz-sat__rot { background: #fbdee6; color: #b26a7c; }
-  .kz-sat.kz-g--f .kz-sat__foto { box-shadow: 0 0 0 2px #f4c6cf; }
-  .kz-sat.kz-g--f .kz-retrato--placeholder { background: #fdeef1; color: #b26a7c; }
-  .kz-sat.kz-g--f:hover, .kz-sat.kz-g--f:focus-visible { border-color: #eabcc4; box-shadow: 0 13px 28px rgba(221, 152, 168, 0.224); }
+  .kz-sat.kz-g--f { border-color: #f2b3c0; box-shadow: 0 7px 17px rgba(214, 121, 143, 0.22); }
+  .kz-sat.kz-g--f .kz-sat__rot { background: #fbdee6; color: #a03a54; }
+  .kz-sat.kz-g--f .kz-sat__foto { box-shadow: 0 0 0 2px #f2b3c0; }
+  .kz-sat.kz-g--f .kz-retrato--placeholder { background: #fdeef1; color: #a03a54; }
+  .kz-sat.kz-g--f:hover, .kz-sat.kz-g--f:focus-visible { border-color: #e5a0ac; box-shadow: 0 13px 28px rgba(214, 121, 143, 0.32); }
 
   .kz-foco.kz-g--m {
     background: radial-gradient(circle at 50% 30%, #fbfdff 0%, #dce9fa 46%, #b3cdee 84%, #8fb3e0 100%);
@@ -1971,9 +1912,9 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   }
   .kz-foco.kz-g--m::after { border-color: rgba(79, 116, 184, 0.55); }
   .kz-foco.kz-g--m .kz-foco__selo { background: linear-gradient(180deg, #6f9bde 0%, #4f74b8 100%); box-shadow: 0 4px 12px rgba(79, 116, 184, 0.45); }
-  .kz-foco.kz-g--m .kz-foco__nome { color: #fffdf8; }
-  .kz-foco.kz-g--m .kz-foco__anos { color: rgba(255, 250, 248, 0.95); }
-  .kz-foco.kz-g--m .kz-foco__ger { color: rgba(232, 240, 252, 0.92); }
+  .kz-foco.kz-g--m .kz-foco__nome { color: #26344d; }
+  .kz-foco.kz-g--m .kz-foco__anos { color: #5b6d8c; }
+  .kz-foco.kz-g--m .kz-foco__ger { color: #3a5a8c; }
   .kz-foco.kz-g--m .kz-foco__foto { background: #dce9fa; box-shadow: 0 10px 24px rgba(63, 111, 176, 0.35), 0 0 0 2px #8fb3e0; }
   .kz-foco.kz-g--m .kz-avt--foco { color: #3a5a8c; }
   .kz-foco.kz-g--m .kz-foco__foto::before, .kz-foco.kz-g--m .kz-foco__foto::after { background: rgba(120, 160, 225, 0.55); }
@@ -1989,73 +1930,45 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-painel__hero.kz-g--m .kz-painel__onda {
     background-image: radial-gradient(circle at 50% 0, transparent 33%, rgba(63, 111, 176, 0.18) 34%, rgba(63, 111, 176, 0.18) 36%, transparent 37%, transparent 50%, rgba(63, 111, 176, 0.13) 51%, rgba(63, 111, 176, 0.13) 53%, transparent 54%);
   }
-  .kz-painel__hero.kz-g--m .kz-painel__foto { box-shadow: inset 0 0 0 3px rgba(143, 179, 224, 0.4); }
-  .kz-painel__hero.kz-g--m h3 { color: #fffdf8; }
-  .kz-painel__hero.kz-g--m .kz-painel__anos { color: rgba(255, 250, 248, 0.95); }
-  .kz-painel__hero.kz-g--m .kz-painel__ger { color: rgba(232, 240, 252, 0.9); }
+  .kz-painel__hero.kz-g--m .kz-painel__foto { border-color: #8fb3e0; box-shadow: 0 8px 22px rgba(63, 111, 176, 0.4), inset 0 0 0 3px rgba(143, 179, 224, 0.4); }
+  .kz-painel__hero.kz-g--m h3 { color: #23324d; }
+  .kz-painel__hero.kz-g--m .kz-painel__anos { color: #45597e; }
+  .kz-painel__hero.kz-g--m .kz-painel__ger { color: #3a5a8c; }
   .kz-painel__hero.kz-g--m .kz-painel__chip { border-color: rgba(58, 90, 140, 0.5); color: #2f4a7c; }
 
-  /* ---------- troca observável: seleção de personagem ---------- */
-  .kz-centro, .kz-sat, .kz-linhas, .kz-painel__corpo, .kz-rod__orbit {
-    transition: opacity 0.24s ease, transform 0.3s cubic-bezier(0.2, 1.5, 0.4, 1), filter 0.24s ease, box-shadow 0.24s ease, border-color 0.2s ease;
+  /* ---------- troca suave e elegante de pessoa ---------- */
+  .kz-centro, .kz-sat, .kz-linhas, .kz-painel__corpo {
+    transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.2, 1.5, 0.4, 1), filter 0.22s ease, box-shadow 0.22s ease, border-color 0.2s ease;
   }
-  /* 1) o card clicado "acende" antes da troca */
-  .kz-sat.kz-sat--escolhido {
-    transform: translate(-50%, -50%) scale(1.16) rotate(-2deg);
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9), 0 14px 32px rgba(218, 141, 160, 0.34);
-    border-color: #dc93a7;
-    filter: brightness(1.06);
-    z-index: 6;
-  }
-  /* 2) o foco antigo sai em quadros */
-  .kz-palco.kz-troca--out .kz-centro { opacity: 0; transform: translate(-50%, -50%) scale(0.72) translateY(16px) rotate(-3deg); filter: blur(5px) saturate(1.25); }
-  .kz-palco.kz-troca--out .kz-sat { opacity: 0; transform: translate(-50%, -50%) scale(0.35) rotate(8deg); filter: blur(3px); }
+  .kz-palco.kz-troca--out .kz-centro { opacity: 0; transform: translate(-50%, -50%) scale(0.78) translateY(14px); filter: blur(4px); }
+  .kz-palco.kz-troca--out .kz-sat { opacity: 0; transform: translate(-50%, -50%) scale(0.4); filter: blur(2px); }
   .kz-palco.kz-troca--out .kz-linhas { opacity: 0; }
   .kz-palco.kz-troca--out .kz-painel__corpo { opacity: 0.12; filter: blur(2px); }
-  .kz-palco.kz-troca--out .kz-rod__orbit { opacity: 0.35; transform: translate(-50%, -50%) scale(0.9); }
-  /* 3) o novo foco entra com vários quadros intermediários */
-  .kz-palco.kz-troca--in .kz-centro { animation: kzFocoTroca 0.72s 0.06s cubic-bezier(0.22, 1.35, 0.36, 1) both; }
+  .kz-palco.kz-troca--in .kz-centro { animation: kzFocoTroca 0.55s 0.05s cubic-bezier(0.22, 1.45, 0.36, 1) both; }
   @keyframes kzFocoTroca {
-    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.38) translateY(24px) rotate(-4deg); filter: blur(7px) saturate(1.35); }
-    30%  { opacity: 1; transform: translate(-50%, -50%) scale(1.14) translateY(-8px) rotate(2deg); filter: blur(1.4px) saturate(1.18); }
-    52%  { transform: translate(-50%, -50%) scale(0.92) translateY(4px) rotate(-1deg); filter: blur(0.4px); }
-    74%  { transform: translate(-50%, -50%) scale(1.045) translateY(-2px) rotate(0.4deg); filter: none; }
-    100% { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: none; }
+    from { opacity: 0; transform: translate(-50%, -50%) scale(0.7) translateY(16px); filter: blur(5px); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: none; }
   }
-  .kz-palco.kz-troca--in .kz-sat { animation: kzSatTroca 0.64s cubic-bezier(0.2, 1.55, 0.4, 1) both; }
-  .kz-palco.kz-troca--in .kz-sat:nth-child(1) { animation-delay: 0.12s; }
-  .kz-palco.kz-troca--in .kz-sat:nth-child(2) { animation-delay: 0.185s; }
-  .kz-palco.kz-troca--in .kz-sat:nth-child(3) { animation-delay: 0.25s; }
-  .kz-palco.kz-troca--in .kz-sat:nth-child(4) { animation-delay: 0.315s; }
-  .kz-palco.kz-troca--in .kz-sat:nth-child(5) { animation-delay: 0.38s; }
-  .kz-palco.kz-troca--in .kz-sat:nth-child(6) { animation-delay: 0.445s; }
-  .kz-palco.kz-troca--in .kz-sat:nth-child(7) { animation-delay: 0.51s; }
-  .kz-palco.kz-troca--in .kz-sat:nth-child(8) { animation-delay: 0.575s; }
-  .kz-palco.kz-troca--in .kz-sat:nth-child(9) { animation-delay: 0.64s; }
+  .kz-palco.kz-troca--in .kz-sat { animation: kzSatTroca 0.5s cubic-bezier(0.2, 1.7, 0.4, 1) both; }
+  .kz-palco.kz-troca--in .kz-sat:nth-child(1) { animation-delay: 0.02s; }
+  .kz-palco.kz-troca--in .kz-sat:nth-child(2) { animation-delay: 0.08s; }
+  .kz-palco.kz-troca--in .kz-sat:nth-child(3) { animation-delay: 0.14s; }
+  .kz-palco.kz-troca--in .kz-sat:nth-child(4) { animation-delay: 0.2s; }
+  .kz-palco.kz-troca--in .kz-sat:nth-child(5) { animation-delay: 0.26s; }
+  .kz-palco.kz-troca--in .kz-sat:nth-child(6) { animation-delay: 0.32s; }
+  .kz-palco.kz-troca--in .kz-sat:nth-child(7) { animation-delay: 0.38s; }
+  .kz-palco.kz-troca--in .kz-sat:nth-child(8) { animation-delay: 0.44s; }
+  .kz-palco.kz-troca--in .kz-sat:nth-child(9) { animation-delay: 0.5s; }
   @keyframes kzSatTroca {
-    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.18) rotate(-18deg); filter: blur(4px); }
-    42%  { opacity: 1; transform: translate(-50%, -50%) scale(1.18) rotate(5deg); filter: blur(0.8px); }
-    68%  { transform: translate(-50%, -50%) scale(0.93) rotate(-2deg); filter: none; }
-    100% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0); filter: none; }
+    from { opacity: 0; transform: translate(-50%, -50%) scale(0.25); filter: blur(2px); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: none; }
   }
-  /* 4) as linhas são "desenhadas" de dentro para fora */
-  .kz-linha { stroke-dasharray: 1; }
-  .kz-palco.kz-troca--in .kz-linha { animation: kzLinhaDesenha 0.7s 0.18s ease both; }
-  @keyframes kzLinhaDesenha { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-  .kz-palco.kz-troca--in .kz-linhas { animation: kzLinhaTroca 0.7s 0.15s ease both; }
+  .kz-palco.kz-troca--in .kz-linhas { animation: kzLinhaTroca 0.6s 0.15s ease both; }
   @keyframes kzLinhaTroca { from { opacity: 0; } to { opacity: 1; } }
-  /* 5) o anel orbital pulsa como confirmação */
-  .kz-palco.kz-troca--in .kz-rod__orbit { animation: kzOrbitaTroca 0.95s 0.05s cubic-bezier(0.22, 1.35, 0.36, 1) both; }
-  @keyframes kzOrbitaTroca {
-    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.82); }
-    45%  { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
-    100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  }
-  .kz-palco.kz-troca--in .kz-painel__corpo { animation: kzPainelTroca 0.5s 0.22s ease both; }
+  .kz-palco.kz-troca--in .kz-painel__corpo { animation: kzPainelTroca 0.4s 0.12s ease both; }
   @keyframes kzPainelTroca { from { opacity: 0; filter: blur(2px); } to { opacity: 1; filter: none; } }
   @media (prefers-reduced-motion: reduce) {
-    .kz-troca--in .kz-centro, .kz-troca--in .kz-sat, .kz-troca--in .kz-linhas, .kz-troca--in .kz-painel__corpo, .kz-troca--in .kz-rod__orbit, .kz-troca--in .kz-linha { animation: none !important; }
-    .kz-sat.kz-sat--escolhido { transform: translate(-50%, -50%); }
+    .kz-troca--in .kz-centro, .kz-troca--in .kz-sat, .kz-troca--in .kz-linhas, .kz-troca--in .kz-painel__corpo { animation: none !important; }
   }
 
   /* ===================== RESPONSIVO ===================== */
@@ -2091,22 +2004,21 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
       flex-wrap: wrap;
       padding: 0.5rem;
     }
-    .kz-rod { height: clamp(540px, calc(100vh - 300px), 680px); min-height: 0; padding: 0.6rem; display: block; overflow: hidden; }
+    .kz-rod { height: 660px; min-height: 0; padding: 0.6rem; display: block; overflow: hidden; }
     .kz-rod__rodape { font-size: 0.66rem; padding: 0 0.7rem; }
     .kz-rod__topo { position: absolute; top: 0.55rem; right: 0.55rem; display: flex; align-items: center; gap: 0.4rem; }
     .kz-rod__tit { font-size: 0.75rem; }
     .kz-rod__navbtn { font-size: 0.62rem; padding: 0.22rem 0.55rem; }
     #kz-anel { position: absolute; inset: 0; z-index: 2; }
-    .kz-sat { width: 98px; padding: 0.3rem 0.22rem 0.34rem; gap: 0.1rem; border-radius: 13px; }
-    .kz-sat--mais { min-height: 106px; }
-    .kz-sat__foto { width: calc(100% - 0.12rem); height: 58px; border-width: 1.5px; border-radius: 10px; }
-    .kz-sat__nome { font-size: 0.64rem; max-width: 100%; }
-    .kz-sat__anos { font-size: 0.52rem; }
-    .kz-sat__rot { font-size: 0.48rem; }
+    .kz-sat { width: 72px; padding: 0.25rem 0.15rem 0.28rem; gap: 0.1rem; border-radius: 12px; }
+    .kz-sat__foto { width: 38px; height: 38px; border-width: 1.5px; }
+    .kz-sat__nome { font-size: 0.6rem; max-width: 66px; }
+    .kz-sat__anos { font-size: 0.5rem; }
+    .kz-sat__rot { font-size: 0.46rem; }
     .kz-linhas { display: block; }
-    .kz-foco { width: var(--kz-foco-d, 330px); }
+    .kz-foco { width: var(--kz-foco-mob, 330px); }
     .kz-foco__selo { font-size: 0.45rem; }
-    .kz-foco__foto { width: 93%; }
+    .kz-foco__foto { width: 40%; }
     .kz-foco__nome { font-size: 1.05rem; }
     .kz-foco__anos { font-size: 0.6rem; }
     .kz-foco__ger { font-size: 0.52rem; }
@@ -2119,23 +2031,20 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     .kz-kanji { font-size: 2rem; padding: 0.6rem 0.7rem; }
     .kz-hero__desc { font-size: 0.9rem; }
     .kz-busca { max-width: none; }
-    .kz-rod { height: clamp(440px, calc(100dvh - 280px), 560px); padding: 0.35rem; }
+    .kz-rod { height: 470px; padding: 0.35rem; }
     .kz-rod__tit { font-size: 0.62rem; }
     .kz-rod__navbtn { font-size: 0.55rem; padding: 0.18rem 0.42rem; border-radius: 999px; }
     .kz-rod__rodape { font-size: 0.56rem; bottom: 0.3rem; left: 0.4rem; right: 0.4rem; }
-    .kz-foco { width: var(--kz-foco-d, 250px); padding: 0 0.55rem 5%; gap: 0.12rem; }
+    .kz-foco { width: var(--kz-foco-mob, 250px); padding: 0.42rem; gap: 0.18rem; }
     .kz-foco__selo, .kz-foco__anos, .kz-foco__ger { display: none; }
-    .kz-foco__nome { font-size: clamp(0.82rem, 3.6vw, 1rem); line-height: 1.12; max-width: 84%; }
-    .kz-foco__foto { width: 94%; top: 2.5%; border-width: 2px; }
-    .kz-foco, .kz-card, .kz-sat { scroll-margin-top: 230px; }
+    .kz-foco__nome { font-size: clamp(0.78rem, 3.6vw, 0.95rem); line-height: 1.1; }
+    .kz-foco__foto { width: 36%; border-width: 2px; }
     .kz-foco__det { padding: 0.2rem 0.48rem; font-size: 0.56rem; }
-    .kz-sat { width: 68px; padding: 0.24rem 0.16rem 0.28rem; gap: 0.08rem; border-width: 1.2px; border-radius: 11px; }
-    .kz-sat--mais { min-height: 78px; }
-    .kz-sat--mais .kz-sat__nome { font-size: 0.48rem; }
-    .kz-sat__foto { width: calc(100% - 0.1rem); height: 44px; border-width: 1.5px; border-radius: 9px; }
-    .kz-sat__nome { font-size: 0.52rem; max-width: 100%; }
+    .kz-sat { width: 55px; padding: 0.2rem 0.14rem 0.22rem; gap: 0.08rem; border-width: 1px; border-radius: 11px; }
+    .kz-sat__foto { width: 28px; height: 28px; border-width: 1.5px; }
+    .kz-sat__nome { font-size: 0.48rem; max-width: 50px; }
     .kz-sat__anos { display: none; }
-    .kz-sat__rot { font-size: 0.42rem; letter-spacing: 0.09em; }
+    .kz-sat__rot { font-size: 0.38rem; letter-spacing: 0.09em; }
     .kz-sat__mais { width: 20px; height: 20px; font-size: 0.72rem; }
     .kz-card { width: 100%; max-width: 340px; }
     .kz-rail__btn { width: 58px; font-size: 0.6rem; }
@@ -2143,6 +2052,6 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     .kz-relacao-escolhas { grid-template-columns: 1fr; }
     .kz-relacao-caixa { padding: 1.2rem 1.1rem; }
     .kz-painel__hero h3 { font-size: 1.15rem; }
-    .kz-painel__hero { min-height: 250px; }
+    .kz-painel__foto { width: 64px; height: 64px; }
   }
 </style>

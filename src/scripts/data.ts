@@ -19,6 +19,32 @@ function salvarLocal(p: any): void {
   }
 }
 
+/**
+ * Preenche campos vazios (sobretudo `foto`) com o seed do projeto.
+ * Sem isto, um registro antigo na nuvem/local sem foto apaga o retrato
+ * que já está no seed e a pessoa volta a aparecer só com as iniciais.
+ */
+function completarComSeed(lista: any[], seed: any[]): any[] {
+  if (!Array.isArray(seed) || !seed.length) return lista;
+  const porId = new Map(seed.filter((s) => s && s.id).map((s) => [s.id, s]));
+  return lista.map((p) => {
+    const s = porId.get(p?.id);
+    if (!s) return p;
+    const out = { ...p };
+    if (!out.foto && s.foto) out.foto = s.foto;
+    if (!out.sexo && s.sexo) out.sexo = s.sexo;
+    if (!out.bio && s.bio) out.bio = s.bio;
+    if (!out.nascimento && s.nascimento) out.nascimento = s.nascimento;
+    if (!out.falecimento && s.falecimento) out.falecimento = s.falecimento;
+    if (!out.local && s.local) out.local = s.local;
+    if (!out.profissao && s.profissao) out.profissao = s.profissao;
+    if (!out.observacao && s.observacao) out.observacao = s.observacao;
+    if (!Array.isArray(out.pais) || !out.pais.length) out.pais = [...(s.pais || [])];
+    if (!Array.isArray(out.conjuges) || !out.conjuges.length) out.conjuges = [...(s.conjuges || [])];
+    return out;
+  });
+}
+
 export async function fetchPessoas(seed: any[]): Promise<any[]> {
   const sb = getSupabase();
   if (sb) {
@@ -27,7 +53,7 @@ export async function fetchPessoas(seed: any[]): Promise<any[]> {
       if (error) throw error;
       if (data && data.length) {
         // normaliza: pais/conjuges/exDe podem vir como arrays
-        return data.map((r: any) => ({
+        return completarComSeed(data.map((r: any) => ({
           id: r.id,
           nome: r.nome,
           apelido: r.apelido || '',
@@ -44,7 +70,7 @@ export async function fetchPessoas(seed: any[]): Promise<any[]> {
           observacao: r.observacao || '',
           agregado: !!r.agregado,
           sexo: r.sexo || '',
-        }));
+        })), seed);
       }
     } catch (e) {
       console.warn('fetchPessoas cloud falhou, usando local:', e);
@@ -55,7 +81,7 @@ export async function fetchPessoas(seed: any[]): Promise<any[]> {
     const g = localStorage.getItem(CHAVE);
     if (g) {
       const arr = JSON.parse(g);
-      if (Array.isArray(arr) && arr.length) return arr;
+      if (Array.isArray(arr) && arr.length) return completarComSeed(arr, seed);
     }
   } catch {}
   return (seed || []).map((p) => ({ ...p, pais: [...(p.pais || [])], conjuges: [...(p.conjuges || [])], exDe: [...(p.exDe || [])] }));

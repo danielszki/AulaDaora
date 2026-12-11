@@ -34,7 +34,15 @@ const sb = getSupabase();
 if (sb) {
   try {
     const { data } = await sb.from('pessoas').select('*').order('nome');
-    if (data && data.length) lista = data.map(normalizar);
+    if (data && data.length) {
+      const nuvem = data.map(normalizar);
+      // Registro antigo na nuvem sem foto não pode apagar o retrato do seed.
+      const seedPorId = new Map(seedPessoas.map((p) => [p.id, p]));
+      lista = nuvem.map((p) => {
+        const s = seedPorId.get(p.id);
+        return s && !p.foto && s.foto ? { ...p, foto: s.foto } : p;
+      });
+    }
   } catch (e) {
     console.warn('[pessoa] falha ao ler a nuvem, usando seed:', e);
   }
@@ -191,7 +199,7 @@ const iniciais = pessoa.nome
     width: 140px;
     height: 140px;
     border-radius: 50%;
-    background: var(--rosa);
+    background: var(--accent-luz);
     color: var(--vinho-escuro);
     display: grid;
     place-items: center;
@@ -218,7 +226,7 @@ const iniciais = pessoa.nome
   }
 
   .pessoa__vinculo--familia {
-    background: var(--rosa);
+    background: var(--accent-luz);
     color: var(--vinho-escuro);
   }
 

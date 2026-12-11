@@ -1,23 +1,22 @@
 :root {
-  /* Paleta Família Kato — kawaii compacto azul-rosa: rosa, menta, pessego, dourado */
-  --creme: #fdf6ef;            /* fundo principal */
+  /* Paleta Família Kato — kawaii suave: roxo, azul, menta, pêssego, dourado */
+  --creme: #f9f4fa;            /* fundo principal */
   --papel: #fffefb;             /* superfícies e cartões */
   --carvao: #29322d;           /* texto principal */
   --borda: #e6e2d7;          /* borda leve */
   --texto-suave: #5d6660;    /* texto secundário (AA sobre creme) */
   --dourado: #e4b95b;        /* destaque discreto / foco visível */
 
-  /* Tokens kawaii (azul homens / rosa mulheres) */
-  --blush: #ffe4ea;           /* tom de rosa pálido — assento azul-toalete,
-                                 .section--alt, visualizações mulheres */
+  /* Tokens kawaii (azul homens / roxo acento) */
+  --blush: #efe6f7;           /* lavanda pálido — assento suave, .section--alt, destaques */
   --blue-luz: #dce9fa;        /* tons pastel de azul — børton homens, acessórios */
   --blue-interm: #b3cdee;    /* azul profundo — selo foco homens, satélites homens, hero painel homens */
   --blue-serie: #4f74b8;     /* azul escuro — texto central masculino, meta de contraste */
-  --pink-luz: #fde4f0;       /* tons rosados translúcidos — card feminino, herói rosa */
-  --pink-interm: #ffcfd9;    /* tom para rótulo feminino */
-  --pink-serie: #a03a54;     /* rosa escuro — nome feminino, chips de rosa */
-  --pink-solid: #f0b6c1;     /* bordas/fundos rosa pastel */
-  --roxo: #9fdcb8;            /* verde-menta, pendulo complementar — kotu discretamente */
+  --accent-luz: #ece2f5;       /* lilás translúcido — superfícies de destaque */
+  --accent-interm: #d8c6e8;    /* lilás médio — bordas e rótulos */
+  --accent-serie: #7d5a9e;     /* roxo profundo — texto de destaque, botões */
+  --accent-solid: #cbb8dd;     /* lilás pastel — bordas e fundos suaves */
+  --menta: #9fdcb8;           /* verde-menta — acento complementar pontual */
   --mel: #e4b95b;             /* dourado suave, todos pequenos */
   --radius: 14px;
   --radius-peq: 10px;
@@ -29,15 +28,14 @@
   --fonte-jp: "Zen Maru Gothic", "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", serif;
 
   /* Aliases legados (componentes antigos continuam funcionando com a nova paleta) */
-  --vinho: #a03a54;
-  --vinho-escuro: #7a2b3f;
-  --rosa: #ffe4ea;
-  --oliva: #fde4f0;
-  --oliva-escuro: #a03a54;
-  --verde: #f2b3c0;
-  --verde-suave: #fff0f4;
-  --montanha-claro: #fde4ec;
-  --montanha: #f5d7e0;
+  --vinho: #7d5a9e;
+  --vinho-escuro: #635078;
+  --oliva: #ece2f5;
+  --oliva-escuro: #7d5a9e;
+  --verde: #c9b3dd;
+  --verde-suave: #f6effa;
+  --montanha-claro: #efe6f4;
+  --montanha: #e2d8ec;
   --nuvem: #e8dde2;
   --fundo: var(--creme);
   --texto: var(--carvao);
@@ -63,7 +61,7 @@ html {
 body {
   margin: 0;
   background:
-    radial-gradient(circle at 92% 8%, rgba(243, 169, 184, 0.22), transparent 46%),
+    radial-gradient(circle at 92% 8%, rgba(197, 168, 221, 0.22), transparent 46%),
     radial-gradient(circle at 4% 96%, rgba(212, 230, 210, 0.3), transparent 42%),
     var(--fundo);
   color: var(--texto);
@@ -100,7 +98,7 @@ select:focus-visible,
   position: absolute;
   left: -9999px;
   top: 0;
-  background: var(--pink-serie);
+  background: var(--accent-serie);
   color: #fff;
   padding: 0.7rem 1.1rem;
   border-radius: 0 0 10px 0;
@@ -152,12 +150,12 @@ img {
 }
 
 .section--alt {
-  background: #fdeef0;
+  background: #ece2f6;
 }
 
 /* Faixa decorativa de ondas (seigaiha) — muito discreta, remete ao Japão */
 .seigaiha {
-  background-image: radial-gradient(circle at 50% 100%, transparent 12px, rgba(163, 64, 84, 0.055) 12px, rgba(163, 64, 84, 0.055) 15px, transparent 15px, transparent 22px, rgba(163, 64, 84, 0.045) 22px, rgba(163, 64, 84, 0.045) 25px, transparent 25px);
+  background-image: radial-gradient(circle at 50% 100%, transparent 12px, rgba(110, 75, 138, 0.055) 12px, rgba(110, 75, 138, 0.055) 15px, transparent 15px, transparent 22px, rgba(110, 75, 138, 0.045) 22px, rgba(110, 75, 138, 0.045) 25px, transparent 25px);
   background-size: 44px 22px;
 }
 
@@ -166,9 +164,9 @@ img {
   font-size: 0.72rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--pink-serie);
-  background: #fff0f4;
-  border: 1px solid #f3c3cf;
+  color: var(--accent-serie);
+  background: #f6effa;
+  border: 1px solid #d9cde8;
   padding: 0.3rem 0.75rem;
   border-radius: 999px;
   margin-bottom: 1rem;
@@ -189,9 +187,9 @@ img {
   display: inline-block;
   padding: 0.85rem 1.6rem;
   border-radius: 999px;
-  background: linear-gradient(180deg, #e98ba0 0%, #d36a86 100%);
-  color: #4f1d2a;
-  border: 1.5px solid #b85c77;
+  background: linear-gradient(180deg, #c5a8dd 0%, #a084c9 100%);
+  color: #4c3e5f;
+  border: 1.5px solid #9e82b6;
   font-size: 0.95rem;
   font-family: inherit;
   cursor: pointer;
@@ -199,21 +197,21 @@ img {
 }
 
 .btn:hover {
-  background: linear-gradient(180deg, #f09db0 0%, #dc7f9b 100%);
-  border-color: #a3405f;
-  color: #401523;
+  background: linear-gradient(180deg, #d4bde6 0%, #ab8ccb 100%);
+  border-color: #7d5a9e;
+  color: #423549;
   text-decoration: none;
 }
 
 .btn--ghost {
   background: transparent;
-  color: var(--pink-serie);
-  border-color: #d98ca2;
+  color: var(--accent-serie);
+  border-color: #b39ed4;
 }
 
 .btn--ghost:hover {
-  background: var(--pink-serie);
-  border-color: var(--pink-serie);
+  background: var(--accent-serie);
+  border-color: var(--accent-serie);
   color: #fff;
 }
 
@@ -257,12 +255,12 @@ img {
 .menu__logo .jp {
   margin-left: 0.45rem;
   font-size: 0.95em;
-  color: var(--pink-serie);
+  color: var(--accent-serie);
   font-weight: 400;
 }
 
 .menu__logo:hover {
-  color: var(--pink-serie);
+  color: var(--accent-serie);
   text-decoration: none;
 }
 
@@ -284,17 +282,17 @@ img {
 
 .menu__links a:hover,
 .menu__links a[aria-current="page"] {
-  color: var(--pink-serie);
+  color: var(--accent-serie);
   text-decoration: none;
 }
 
 .menu__links a[aria-current="page"] {
-  box-shadow: inset 0 -2px 0 var(--pink-serie);
+  box-shadow: inset 0 -2px 0 var(--accent-serie);
 }
 
 .header {
   border-bottom: 1px solid var(--borda);
-  background: rgba(253, 246, 239, 0.92);
+  background: rgba(249, 244, 250, 0.92);
   backdrop-filter: blur(6px);
   position: sticky;
   top: 0;
@@ -365,15 +363,15 @@ img {
 }
 
 .pill--familia {
-  background: #fff0f4;
-  color: #a03a54;
-  border-color: #f3c3cf;
+  background: #f6effa;
+  color: #7d5a9e;
+  border-color: #d9cde8;
   font-weight: 600;
 }
 
 .pill--agregado {
-  background: #fdf1e7;
-  color: #7a2b3f;
+  background: #f5eef9;
+  color: #635078;
   border-color: #ecd9c9;
 }
 

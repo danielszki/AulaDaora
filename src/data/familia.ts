@@ -534,6 +534,7 @@ export const pessoas: Pessoa[] = [
     geracao: 3,
     pais: ['kiyoshi-suzuki', 'tamae-suzuki'],
     conjuges: ['moacir'],
+    foto: '/fotos/IMG-20260907-WA0007.jpg',
     bio: 'Irmã de Yoshitaka Suzuki. Deixou fotos antigas da família antes de falecer.',
   },
   {
@@ -542,6 +543,7 @@ export const pessoas: Pessoa[] = [
     geracao: 4,
     pais: ['moacir', 'matsuko-suzuki'],
     conjuges: [],
+    foto: '/fotos/IMG-20260831-WA0016.jpg',
     bio: 'Filho de Matsuko e neto de Tamae, com quem morou sempre. Lembra que o lema da avó era "alegria, alegria, alegria".',
   },
 

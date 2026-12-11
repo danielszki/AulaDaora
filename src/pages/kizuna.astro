@@ -30,11 +30,11 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
         <linearGradient id="kzCeu" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#2a2130" />
           <stop offset="0.55" stop-color="#453146" />
-          <stop offset="1" stop-color="#6b4a5a" />
+          <stop offset="1" stop-color="#615367" />
         </linearGradient>
         <linearGradient id="kzAquecer" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stop-color="#f7c6cf" stop-opacity="0.14" />
-          <stop offset="1" stop-color="#7a4a56" stop-opacity="0.3" />
+          <stop offset="0" stop-color="#d8c0ea" stop-opacity="0.14" />
+          <stop offset="1" stop-color="#4e3a63" stop-opacity="0.3" />
         </linearGradient>
       </defs>
       <rect width="1440" height="300" fill="url(#kzCeu)" />
@@ -52,10 +52,10 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
       <path d="M0 218 L160 150 L300 205 L430 140 L470 250 L850 250 L900 165 L1050 215 L1200 150 L1330 210 L1440 165 L1440 300 L0 300 Z" fill="#33283a" opacity="0.9" />
       <!-- Monte Fuji -->
       <path d="M430 252 L640 78 L852 252 Z" fill="#3f3043" />
-      <path d="M584 126 L640 78 L696 126 L674 117 L640 130 L612 115 Z" fill="#f3e2ec" opacity="0.92" />
+      <path d="M584 126 L640 78 L696 126 L674 117 L640 130 L612 115 Z" fill="#e9ddf0" opacity="0.92" />
       <!-- névoa -->
-      <ellipse cx="640" cy="258" rx="520" ry="26" fill="#e3c9d4" opacity="0.18" />
-      <ellipse cx="240" cy="270" rx="360" ry="22" fill="#e3c9d4" opacity="0.13" />
+      <ellipse cx="640" cy="258" rx="520" ry="26" fill="#d5c4e4" opacity="0.18" />
+      <ellipse cx="240" cy="270" rx="360" ry="22" fill="#d5c4e4" opacity="0.13" />
       <!-- pagode -->
       <g fill="#1d1620">
         <rect x="1146" y="120" width="8" height="132" />
@@ -73,14 +73,14 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
         <path d="M1330 48 C1300 74 1284 102 1280 132" />
         <path d="M1262 78 C1236 88 1218 104 1206 124" />
       </g>
-      <g fill="#e5aeb8">
+      <g fill="#cbb0de">
         <circle cx="1382" cy="40" r="7" /><circle cx="1348" cy="60" r="6" /><circle cx="1316" cy="78" r="7" />
         <circle cx="1288" cy="98" r="6" /><circle cx="1262" cy="118" r="7" /><circle cx="1238" cy="140" r="6" />
         <circle cx="1306" cy="52" r="5" /><circle cx="1276" cy="66" r="5" /><circle cx="1250" cy="84" r="6" />
         <circle cx="1298" cy="118" r="6" /><circle cx="1284" cy="146" r="5" /><circle cx="1222" cy="106" r="5" />
         <circle cx="1204" cy="132" r="6" /><circle cx="1360" cy="30" r="5" /><circle cx="1416" cy="24" r="6" />
       </g>
-      <g fill="#f2cdd4" opacity="0.8">
+      <g fill="#dcd0ea" opacity="0.8">
         <circle cx="1330" cy="94" r="3" /><circle cx="1268" cy="150" r="3" /><circle cx="1200" cy="164" r="3" /><circle cx="1388" cy="66" r="3" />
       </g>
     </svg>
@@ -915,7 +915,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     align-items: center;
     padding: 0.8rem 0.4rem;
     background: rgba(255, 253, 247, 0.85);
-    border: 1px solid #e6ddc7;
+    border: 1px solid #ddd2e8;
     border-radius: 16px;
     box-shadow: 0 4px 18px rgba(64, 52, 28, 0.06);
     height: fit-content;
@@ -964,7 +964,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     font-weight: 600;
     color: #5d6a5f;
     background: #efe7d3;
-    border: 1px solid #e6ddc7;
+    border: 1px solid #ddd2e8;
     border-radius: 999px;
     padding: 0.28rem 0.9rem;
     cursor: pointer;
@@ -1042,7 +1042,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     background:
       linear-gradient(180deg, rgba(255, 253, 247, 0.75), rgba(250, 245, 232, 0.9)),
       #faf6ea;
-    border: 1px solid #e6ddc7;
+    border: 1px solid #ddd2e8;
     border-radius: 22px;
     box-shadow: 0 10px 40px rgba(64, 52, 28, 0.08), inset 0 1px 0 #fff;
     overflow: hidden;
@@ -1306,7 +1306,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     cursor: pointer;
     transition: background 0.2s, transform 0.2s;
   }
-  .kz-foco__det:hover { background: #38553f; transform: translateY(-1px); }
+  .kz-foco__det:hover { background: #a084c9; transform: translateY(-1px); }
   .kz-foco__det:focus-visible { outline: 2px solid #b3a06a; outline-offset: 2px; }
 
   /* ---------- rodapé do palco ---------- */
@@ -1325,7 +1325,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   /* ---------- painel de detalhes ---------- */
   .kz-painel {
     background: #fffdf8;
-    border: 1px solid #e6ddc7;
+    border: 1px solid #ddd2e8;
     border-radius: 18px;
     box-shadow: 0 14px 40px rgba(46, 40, 22, 0.18), 0 0 0 1px #ece2c6, inset 0 1px 0 #fffdf6;
     padding: 1rem 1.05rem 1.2rem;
@@ -1455,7 +1455,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.2em;
-    color: #6f5f37;
+    color: #7e715d;
     border-left: 3px solid #d9b96a;
     padding-left: 0.55rem;
     display: flex;
@@ -1533,7 +1533,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     position: relative;
     z-index: 1;
     background: #fffdf8;
-    border: 1px solid #e6ddc7;
+    border: 1px solid #ddd2e8;
     border-radius: 20px;
     padding: 1.5rem 1.6rem 1.4rem;
     width: min(94vw, 620px);
@@ -1566,7 +1566,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     padding: 0.22rem 0.75rem;
     font-size: 0.82rem;
     font-weight: 600;
-    color: #38553f;
+    color: #a084c9;
     cursor: pointer;
   }
   .kz-rel-pess:hover { background: #efe7d3; }
@@ -1654,7 +1654,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-rod__nav { display: flex; gap: 0.35rem; }
   .kz-rod__navbtn {
     font-family: var(--fonte-corpo); font-size: 0.72rem; font-weight: 700; color: #5d6a5f;
-    background: #efe7d3; border: 1px solid #e6ddc7; border-radius: 999px; padding: 0.25rem 0.7rem; cursor: pointer;
+    background: #efe7d3; border: 1px solid #ddd2e8; border-radius: 999px; padding: 0.25rem 0.7rem; cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease;
   }
   .kz-rod__navbtn:hover { background: #b26a7c; color: #fff; border-color: #b26a7c; }
@@ -1666,7 +1666,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-linha { stroke: #b3a06a; stroke-width: 1.2; fill: none; stroke-opacity: 0.7; }
   .kz-linha__pt { fill: #9a8c64; }
   .kz-foco__det { background: #b26a7c; }
-  .kz-foco__det:hover { background: #38553f; }
+  .kz-foco__det:hover { background: #a084c9; }
 
   /* ===================== KAWAII — fofinho ❀ ===================== */
   .kz-main {
@@ -1676,7 +1676,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
       radial-gradient(circle at 92% 8%, rgba(244, 186, 198, 0.28), transparent 44%),
       radial-gradient(circle at 4% 96%, rgba(191, 227, 205, 0.4), transparent 46%),
       radial-gradient(circle at 96% 88%, rgba(246, 211, 139, 0.28), transparent 38%),
-      #fdf6ef;
+      #f9f4fa;
   }
   .kz-floaty {
     position: absolute;
@@ -1697,7 +1697,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-hero { background: #241a26; }
   .kz-kanji {
     font-family: 'Zen Maru Gothic', var(--fonte-jp), serif;
-    color: #f7c6cf;
+    color: #d8c0ea;
     border: 2px solid rgba(247, 198, 207, 0.75);
     outline: 1px solid rgba(247, 198, 207, 0.35);
     background: rgba(60, 38, 50, 0.45);
@@ -1708,7 +1708,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-hero__textos h1 {
     font-family: 'Zen Maru Gothic', var(--fonte-titulo), serif;
     font-weight: 900;
-    background: linear-gradient(175deg, #ffffff 10%, #fbd9de 48%, #e8aebc 100%);
+    background: linear-gradient(175deg, #ffffff 10%, #e8d8ea 48%, #e8aebc 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -1720,7 +1720,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     font-family: 'Zen Maru Gothic', var(--fonte-titulo), serif;
     font-style: normal;
     font-weight: 500;
-    color: #f3bfba;
+    color: #d6b6e0;
     letter-spacing: 0.06em;
   }
   .kz-hero__desc { color: rgba(250, 235, 238, 0.92); }
@@ -1728,7 +1728,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   /* rail fofinho */
   .kz-rail {
     background: #fffdf6;
-    border: 1.5px solid #f2dcd0;
+    border: 1.5px solid #ece0e8;
     border-radius: 22px;
     box-shadow: 0 8px 24px rgba(221, 152, 168, 0.14);
   }
@@ -1738,7 +1738,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     border-radius: 16px;
     transition: background 0.22s cubic-bezier(0.2, 1.5, 0.4, 1), color 0.2s, transform 0.22s cubic-bezier(0.2, 1.5, 0.4, 1);
   }
-  .kz-rail__btn:hover:not(:disabled) { background: #ffe4ea; color: #b06b7e; transform: translateY(-2px) rotate(-1.2deg); }
+  .kz-rail__btn:hover:not(:disabled) { background: #efe6f7; color: #b06b7e; transform: translateY(-2px) rotate(-1.2deg); }
   .kz-rail__btn:focus-visible { outline: 2px solid #e0a5b2; outline-offset: 2px; }
 
   /* busca de doces */
@@ -1754,7 +1754,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-busca svg { stroke: #dfa4b1; }
   .kz-busca input::placeholder { color: #cf9d99; font-style: italic; }
   .kz-sugestoes { border-radius: 18px; border: 1.5px solid #f4d8dc; box-shadow: 0 16px 40px rgba(221, 152, 168, 0.22); }
-  .kz-sugestoes li button:hover, .kz-sugestoes li button:focus-visible { background: #ffeef1; }
+  .kz-sugestoes li button:hover, .kz-sugestoes li button:focus-visible { background: #f3ecfa; }
 
   /* chips de filtro */
   .kz-filtro {
@@ -1763,7 +1763,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     border: 1.5px solid #ecdfd0;
     box-shadow: 0 2px 6px rgba(222, 153, 169, 0.08);
   }
-  .kz-filtro:hover { background: #ffeef1; border-color: #f0d3d8; color: #b06b7e; transform: translateY(-1px); }
+  .kz-filtro:hover { background: #f3ecfa; border-color: #f0d3d8; color: #b06b7e; transform: translateY(-1px); }
   .kz-filtro[aria-selected="true"] {
     background: linear-gradient(180deg, #eeb2c0 0%, #dc93a7 100%);
     border-color: #dc93a7;
@@ -1778,7 +1778,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
       radial-gradient(circle, rgba(222, 153, 169, 0.12) 1.3px, transparent 1.6px) 0 0 / 22px 22px,
       radial-gradient(circle at 86% 12%, rgba(244, 186, 198, 0.21), transparent 46%),
       radial-gradient(circle at 8% 88%, rgba(191, 227, 205, 0.4), transparent 46%),
-      linear-gradient(180deg, #fff9f3 0%, #fdeee4 100%);
+      linear-gradient(180deg, #f8f3fb 0%, #eee4f5 100%);
     border: 2px solid #f3ddd0;
     border-radius: 26px;
     box-shadow: 0 14px 44px rgba(221, 152, 168, 0.2), inset 0 1px 0 #fffdfa;
@@ -1805,20 +1805,20 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
 
   /* anel orbital rosê */
   .kz-rod__orbit {
-    border: 2px solid #f0c3ca;
+    border: 2px solid #d3c1e6;
     background: radial-gradient(circle, rgba(248, 213, 220, 0.45) 62%, rgba(255, 255, 255, 0) 100%);
     box-shadow: inset 0 0 70px rgba(244, 186, 198, 0.28);
   }
   .kz-rod__orbit::before { border: 1.5px dashed rgba(235, 182, 192, 0.42); }
   .kz-rod__orbit::after { border: 1.5px dotted rgba(159, 220, 184, 0.55); }
   .kz-linha { stroke: #e3b3bc; stroke-width: 1.8; stroke-linecap: round; }
-  .kz-linha__pt { fill: #fff5f3; stroke: #e3b3bc; stroke-width: 1.6; }
+  .kz-linha__pt { fill: #f8f4f6; stroke: #e3b3bc; stroke-width: 1.6; }
 
   /* disco central — pêssego corado */
   .kz-foco {
-    background: radial-gradient(circle at 50% 30%, #fffaf0 0%, #fce0d4 46%, #f5c0ae 84%, #ecab99 100%);
+    background: radial-gradient(circle at 50% 30%, #f6eef4 0%, #ece0ec 46%, #ddd0da 84%, #d2c2cc 100%);
     border: 3px solid #fffdfa;
-    box-shadow: 0 22px 48px rgba(221, 152, 168, 0.252), 0 0 0 5px #f7d0c7, 0 0 0 9px rgba(255, 253, 250, 0.78), inset 0 -8px 18px rgba(188, 108, 96, 0.2), inset 0 5px 12px #fffdfa;
+    box-shadow: 0 22px 48px rgba(221, 152, 168, 0.252), 0 0 0 5px #e4d6df, 0 0 0 9px rgba(255, 253, 250, 0.78), inset 0 -8px 18px rgba(188, 108, 96, 0.2), inset 0 5px 12px #fffdfa;
   }
   .kz-foco::after { border: 2px dashed rgba(222, 153, 169, 0.385); inset: 9px; }
   .kz-foco[data-tem-foto="1"] {
@@ -1846,7 +1846,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     position: absolute;
     border: 4px solid #fffdfa;
     box-shadow: 0 10px 24px rgba(221, 152, 168, 0.245), 0 0 0 2px #f5c8d1;
-    background: #fde3d7;
+    background: #eee2f0;
   }
   .kz-foco[data-tem-foto="1"] .kz-foco__foto { box-shadow: 0 12px 26px rgba(218, 141, 160, 0.28), 0 0 0 2px #dc93a7; }
   .kz-avt--foco { color: #d992a6; }
@@ -1881,7 +1881,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-sat {
     font-family: 'Zen Maru Gothic', var(--fonte-corpo), sans-serif;
     background: #fffdfa;
-    border: 2px solid #efd9cd;
+    border: 2px solid #e4d8de;
     border-radius: 20px;
     box-shadow: 0 7px 17px rgba(221, 152, 168, 0.16);
     transition: transform 0.22s cubic-bezier(0.2, 1.6, 0.4, 1), box-shadow 0.22s, border-color 0.2s;
@@ -1896,13 +1896,13 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     border-radius: 999px;
     padding: 0.14rem 0.52rem;
     font-size: 0.5rem;
-    background: #fbe6d8;
+    background: #f1e6ef;
     color: #8a5230;
     letter-spacing: 0.1em;
   }
   .kz-sat__nome { font-weight: 700; color: #533f45; }
   .kz-sat__anos { color: #a5716d; }
-  .kz-sat__foto { box-shadow: 0 0 0 2px #f4d7cd; }
+  .kz-sat__foto { box-shadow: 0 0 0 2px #e9dde6; }
   .kz-sat--mais {
     background: linear-gradient(160deg, #efe2f7 0%, #f7dcea 100%);
     border: 2px solid #d3bfe2;
@@ -1912,10 +1912,10 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-sat--mais .kz-sat__rot { background: #e4d3f0; color: #5b3d72; }
 
   /* painel de detalhes — dossiê sakura pastel */
-  .kz-painel { box-shadow: 0 16px 44px rgba(221, 152, 168, 0.28), 0 0 0 1.5px #f3d3d3, inset 0 1px 0 #fff; border-radius: 22px; }
+  .kz-painel { box-shadow: 0 16px 44px rgba(221, 152, 168, 0.28), 0 0 0 1.5px #d9cde8, inset 0 1px 0 #fff; border-radius: 22px; }
   .kz-painel__hero {
-    background: radial-gradient(130% 130% at 50% -10%, #ffe4ea 0%, #f8cdd5 55%, #eec0cb 100%);
-    border: 1.5px solid #f0b6c1;
+    background: radial-gradient(130% 130% at 50% -10%, #efe6f7 0%, #e2d4ea 55%, #d8c2e6 100%);
+    border: 1.5px solid #cbb8dd;
     color: #572f3c;
     box-shadow: inset 0 1px 0 #fff, 0 12px 30px rgba(221, 152, 168, 0.28);
   }
@@ -1934,15 +1934,15 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   }
   .kz-painel__divisor { color: #e0a5b2; }
   .kz-painel__divisor::before, .kz-painel__divisor::after { background: linear-gradient(90deg, transparent, #f0d3d9, transparent); }
-  .kz-painel__sec h4 { color: #93606d; border-left-color: #e89aae; font-family: 'Zen Maru Gothic', var(--fonte-corpo), sans-serif; }
+  .kz-painel__sec h4 { color: #93606d; border-left-color: #b18bc9; font-family: 'Zen Maru Gothic', var(--fonte-corpo), sans-serif; }
   .kz-painel__sec h4 span[aria-hidden] { color: #e0a5b2; }
   .kz-painel__citacao { border-left-color: #eec9d0; color: #6b4a50; }
-  .kz-painel__vida { background: #fff5ef; border-color: #f3d9cf; border-radius: 14px; }
+  .kz-painel__vida { background: #f6f0f6; border-color: #f3d9cf; border-radius: 14px; }
   .kz-painel__vida-ic { background: #f9e0e5; color: #cd8195; }
   .kz-painel__vida em { color: #cd8195; }
   .kz-painel__vida p { color: #4a343c; }
-  .kz-mini { background: #fffaf6; border-color: #f3ddd1; border-radius: 14px; }
-  .kz-mini:hover, .kz-mini:focus-visible { background: #fdeef0; border-color: #e5b6bf; transform: translateY(-2px); box-shadow: 0 7px 17px rgba(221, 152, 168, 0.2); }
+  .kz-mini { background: #f7f4f9; border-color: #f3ddd1; border-radius: 14px; }
+  .kz-mini:hover, .kz-mini:focus-visible { background: #ece2f6; border-color: #c6accd; transform: translateY(-2px); box-shadow: 0 7px 17px rgba(221, 152, 168, 0.2); }
   .kz-mini__foto { border-color: #f3d3c8; }
   .kz-painel__evs::before { background: linear-gradient(#eec9d0, #f3d9df); }
   .kz-painel__evs li::before { background: #eab0bd; border-color: #fffdfa; box-shadow: 0 0 0 1.5px #f0d3d9; }

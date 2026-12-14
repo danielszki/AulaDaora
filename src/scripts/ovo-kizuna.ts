@@ -11,7 +11,6 @@ const container = document.getElementById('kz-ovo');
 if (container) montarOvo(container);
 
 function montarOvo(container: HTMLElement): void {
-  const reduzido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -25,6 +24,8 @@ function montarOvo(container: HTMLElement): void {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // Com WebGL: esconde a casca reserva e usa o canvas 3D por cima dela.
   const casca = container.querySelector('.kz-ovo__casca');
   if (casca instanceof HTMLElement) casca.style.display = 'none';
@@ -32,7 +33,10 @@ function montarOvo(container: HTMLElement): void {
 
   const cena = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
-  camera.position.set(0, 0, 7.2);
+  // Ligeiramente elevada: enxerga o piso e a sombra sob o ovo (mesa).
+  camera.position.set(0, 1.9, 6.9);
+  const alvoCamera = new THREE.Vector3(0, -0.12, 0);
+  camera.lookAt(alvoCamera);
 
   // --- luz: quente principal + fria de preenchimento + rim rosé ---
   cena.add(new THREE.HemisphereLight(0xfff6e8, 0xd8c4b2, 0.9));
@@ -47,14 +51,18 @@ function montarOvo(container: HTMLElement): void {
   cena.add(rim);
 
   // --- geometria do ovo: esfera deformada (polo fino = topo) ---
+  // Perfil suavizado e simétrico ao redor do equador (t = 0.5): a ponta
+  // afina gradualmente de um lado só, sem "ombro" nem torção visual.
+  // É isso que deixa o ovo equilibrado, em vez de torto.
   const geo = new THREE.SphereGeometry(1, 96, 72);
   const pos = geo.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
     const t = (v.y + 1) / 2; // 0 = polo inferior, 1 = superior
-    const perfil = 1 - 0.22 * Math.pow(t, 2.2) + 0.03 * Math.pow(1 - t, 3);
-    pos.setXYZ(i, v.x * perfil, v.y * (1 + 0.28 * Math.pow(t, 1.6)), v.z * perfil);
+    const ponta = Math.max(0, t - 0.5) * 2; // 0 até o equador, 1 no polo fino
+    const perfil = 1 - 0.2 * Math.pow(ponta, 1.8);
+    pos.setXYZ(i, v.x * perfil, v.y * (1 + 0.22 * Math.pow(t, 1.6)), v.z * perfil);
   }
   geo.computeVertexNormals();
 
@@ -68,6 +76,8 @@ function montarOvo(container: HTMLElement): void {
   });
   const ovo = new THREE.Mesh(geo, material);
   ovo.rotation.z = Math.PI / 2; // caído: o eixo maior fica horizontal
+  ovo.castShadow = true;
+  ovo.receiveShadow = false;
   cena.add(ovo);
 
   // Manchinhas sutis da casca (procedural, sem textura externa).
@@ -113,6 +123,52 @@ function montarOvo(container: HTMLElement): void {
   const manchasMesh = new THREE.Mesh(manchaGeo, manchaMat);
   manchasMesh.rotation.copy(ovo.rotation);
   cena.add(manchasMesh);
+
+  // --- piso invisível (mesa): recebe a sombra projetada do ovo ---
+  const piso = new THREE.Mesh(
+    new THREE.PlaneGeometry(8, 8),
+    new THREE.ShadowMaterial({ opacity: 0.22 }),
+  );
+  piso.rotation.x = -Math.PI / 2;
+  piso.position.y = -1.02;
+  piso.receiveShadow = true;
+  cena.add(piso);
+
+  // Sombra de contato: mancha elíptica suave logo abaixo da barriga,
+  // para o ovo não "flutuar" nem com a sombra projetada difusa.
+  const sombraGeo = new THREE.PlaneGeometry(2.9, 0.95);
+  const sombraPos = sombraGeo.attributes.position;
+  const sombraUV = sombraGeo.attributes.uv;
+  const sombraAlpha = new Float32Array(sombraPos.count);
+  for (let i = 0; i < sombraPos.count; i++) {
+    const x = sombraPos.getX(i) / 1.45;
+    const y = sombraPos.getY(i) / 0.475;
+    const d = Math.sqrt(x * x + y * y);
+    sombraAlpha[i] = Math.max(0, 1 - d);
+  }
+  sombraGeo.setAttribute('aSombra', new THREE.BufferAttribute(sombraAlpha, 1));
+  const sombraMat = new THREE.MeshBasicMaterial({
+    color: 0x8a6a48,
+    transparent: true,
+    opacity: 0.3,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+  sombraMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'attribute float aSombra;\nvarying float vSombra;\n' + sh.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvSombra = aSombra;',
+    );
+    sh.fragmentShader = 'varying float vSombra;\n' + sh.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      'gl_FragColor.a *= vSombra;\n#include <dithering_fragment>',
+    );
+  };
+  const sombraContato = new THREE.Mesh(sombraGeo, sombraMat);
+  sombraContato.rotation.x = -Math.PI / 2;
+  sombraContato.position.set(0.06, -1.005, 0);
+  cena.add(sombraContato);
 
   // --- tamanho: o ovo ocupa o container (a elipse), com folga pequena ---
   const FRAC = 0.72; // o ovo ocupa ~72% da elipse: fica “dentro” dela, sem cobrir os satélites

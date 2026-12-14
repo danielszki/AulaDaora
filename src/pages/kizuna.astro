@@ -145,8 +145,8 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
           <div class="kz-rod__topo">
             <span class="kz-rod__tit">✿ Roda da família</span>
             <div class="kz-rod__nav">
-              <button type="button" id="kz-rod-voltar" class="kz-rod__navbtn">Voltar</button>
-              <button type="button" id="kz-rod-prox" class="kz-rod__navbtn">Próximo →</button>
+              <button type="button" id="kz-rod-voltar" class="kz-rod__navbtn" disabled>← Voltar</button>
+              <button type="button" id="kz-rod-prox" class="kz-rod__navbtn" disabled>Próximo →</button>
             </div>
           </div>
           <div class="kz-rod__rodape">
@@ -243,7 +243,11 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   const ENTRADA = 'yotaro-kato';
 
   let selecionado = null;
+  // Linha do tempo do usuário NESTA visita: cada pessoa visitada entra na
+  // ordem em que foi aberta. O botão Voltar desfaz um passo dessa linha.
+  // Voltar/Próximo apenas andam o cursor — nunca reescrevem a linha.
   const historico = [];
+  let cursorHistorico = -1;
 
   /* ---------- utilitários ---------- */
   function esc(s) {
@@ -637,25 +641,64 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     }, 230);
   }
 
+  // Ressincroniza o Voltar/Próximo com a linha do tempo do usuário.
+  // Voltar fica disponível só se há um passo anterior; Próximo, só se
+  // existe um passo futuro para andar (depois de voltar).
+  function sincronizarBotoesHistorico() {
+    const temAnterior = cursorHistorico > 0;
+    const temProximo = cursorHistorico >= 0 && cursorHistorico < historico.length - 1;
+    btnVoltar.disabled = !temAnterior;
+    btnRodVoltar.disabled = !temAnterior;
+    btnRodProx.disabled = !temProximo;
+    const anterior = temAnterior ? byId.get(historico[cursorHistorico - 1]) : null;
+    const proximo = temProximo ? byId.get(historico[cursorHistorico + 1]) : null;
+    const rotuloAnt = `Voltar a ${anterior ? anterior.nome : 'o familiar anterior'}`;
+    const rotuloProx = `Próximo: ${proximo ? proximo.nome : ''}`;
+    btnVoltar.setAttribute('aria-label', rotuloAnt);
+    btnRodVoltar.setAttribute('aria-label', rotuloAnt);
+    btnRodProx.setAttribute('aria-label', rotuloProx);
+    btnRodVoltar.textContent = anterior ? `← ${anterior.nome.split(' ')[0]}` : '← Voltar';
+    btnRodProx.textContent = proximo ? `${proximo.nome.split(' ')[0]} →` : 'Próximo →';
+  }
+
+  // Registra a visita na linha do tempo. Se o usuário voltou no histórico
+  // e agora abre outra pessoa, o futuro antigo é descartado (como no
+  // navegador): a linha passa a ser …→ atual → nova.
+  function registrarNoHistorico(id) {
+    if (cursorHistorico >= 0 && historico[cursorHistorico] === id) return;
+    historico.length = cursorHistorico + 1;
+    historico.push(id);
+    if (historico.length > 60) historico.shift();
+    cursorHistorico = historico.length - 1;
+  }
+
   function selecionar(id, silencioso) {
     if (!byId.has(id)) return;
-    if (!silencioso) {
-      if (selecionado && selecionado !== id) historico.push(selecionado);
-      if (historico.length > 30) historico.shift();
-    }
+    // Toda abertura — toque no anel, busca, painel, parentesco — entra na
+    // linha do tempo. Antes Próximo/Voltar da roda pulavam silencioso e
+    // ficavam fora da linha, gerando a “falta de lógica”.
+    registrarNoHistorico(id);
     selecionado = id;
-    btnVoltar.disabled = historico.length === 0;
+    sincronizarBotoesHistorico();
     if (silencioso) render(id);
     else renderComTransicao(id);
   }
 
-  function voltar() {
-    const anterior = historico.pop();
-    if (!anterior) return;
-    selecionado = anterior;
-    btnVoltar.disabled = historico.length === 0;
-    renderComTransicao(anterior);
+  function irParaPassoHistorico(delta) {
+    const alvo = cursorHistorico + delta;
+    if (alvo < 0 || alvo >= historico.length || !byId.has(historico[alvo])) {
+      sincronizarBotoesHistorico();
+      return;
+    }
+    // Navega sem registrar: Voltar/Próximo só movem o cursor na linha.
+    cursorHistorico = alvo;
+    selecionado = historico[alvo];
+    sincronizarBotoesHistorico();
+    renderComTransicao(selecionado);
   }
+
+  function voltar() { irParaPassoHistorico(-1); }
+  function avancar() { irParaPassoHistorico(1); }
 
   /* ---------- excluir perfil ---------- */
   // Remove a pessoa, os acontecimentos e qualquer referência a ela nos
@@ -759,18 +802,8 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     if (selecionado) render(selecionado);
   });
 
-  btnRodProx.addEventListener('click', () => {
-    if (!orbitaIds.length) return;
-    const idx = orbitaIds.indexOf(selecionado);
-    const prox = idx >= 0 ? (idx + 1) % orbitaIds.length : 0;
-    selecionar(orbitaIds[prox], true);
-  });
-  btnRodVoltar.addEventListener('click', () => {
-    if (!orbitaIds.length) return;
-    const idx = orbitaIds.indexOf(selecionado);
-    const prev = idx >= 0 ? (idx - 1 + orbitaIds.length) % orbitaIds.length : 0;
-    selecionar(orbitaIds[prev], true);
-  });
+  btnRodProx.addEventListener('click', avancar);
+  btnRodVoltar.addEventListener('click', voltar);
 
   btnCentrar.addEventListener('click', () => {
     if (!selecionado) return;
@@ -778,7 +811,8 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     centroEl.scrollIntoView({ behavior: reduzido ? 'auto' : 'smooth', block: 'center' });
   });
   btnInicio.addEventListener('click', () => {
-    historico.length = 0;
+    // Explorar é mais uma visita: entra na linha do tempo (não zera o
+    // histórico). O Voltar a partir daí retorna a quem estava aberto.
     selecionar(byId.has(ENTRADA) ? ENTRADA : PESSOAS[0].id);
   });
   // O × só aparece na folha inferior (≤1180px); no desktop o painel

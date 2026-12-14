@@ -1,0 +1,153 @@
+// Ovo caído 3D da roda do Kizuna — homenagem à Festa do Ovo de Bastos.
+// Ocupa exatamente a elipse orbital (.kz-ovo tem o mesmo tamanho de
+// .kz-rod__orbit; lá dentro o ovo é desenhado ocupando o container.
+// A elipse em si NÃO muda: --kz-rx/--kz-ry continuam calculadas em
+// medidasPalco() de kizuna.astro, e aqui só lemos o tamanho dela.
+// Falha silenciosa: sem WebGL, o anel orbital continua como está.
+// prefers-reduced-motion: um único quadro estático, sem rodar.
+import * as THREE from 'three';
+
+const container = document.getElementById('kz-ovo');
+if (container) {
+  const reduzido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  } catch {
+    container.remove();
+    throw new Error('ovo-kizuna: WebGL indisponível');
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  container.appendChild(renderer.domElement);
+
+  const cena = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
+  camera.position.set(0, 0, 7.2);
+
+  // --- luz: quente principal + fria de preenchimento + rim rosé ---
+  cena.add(new THREE.HemisphereLight(0xfff6e8, 0xd8c4b2, 0.9));
+  const chave = new THREE.DirectionalLight(0xfff1dd, 2.4);
+  chave.position.set(-3.5, 4.5, 5);
+  cena.add(chave);
+  const preenchimento = new THREE.DirectionalLight(0xdde8ff, 0.7);
+  preenchimento.position.set(4, -1.5, 4);
+  cena.add(preenchimento);
+  const rim = new THREE.DirectionalLight(0xf3c6d4, 1.1);
+  rim.position.set(0.5, 2.5, -4);
+  cena.add(rim);
+
+  // --- geometria do ovo: esfera deformada (polo fino = topo) ---
+  const geo = new THREE.SphereGeometry(1, 96, 72);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const t = (v.y + 1) / 2; // 0 = polo inferior, 1 = superior
+    const perfil = 1 - 0.22 * Math.pow(t, 2.2) + 0.03 * Math.pow(1 - t, 3);
+    pos.setXYZ(i, v.x * perfil, v.y * (1 + 0.28 * Math.pow(t, 1.6)), v.z * perfil);
+  }
+  geo.computeVertexNormals();
+
+  const material = new THREE.MeshPhysicalMaterial({
+    color: 0xf7ead2,
+    roughness: 0.52,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.55,
+    sheen: 0.5,
+    sheenRoughness: 0.7,
+  });
+  const ovo = new THREE.Mesh(geo, material);
+  ovo.rotation.z = Math.PI / 2; // caído: o eixo maior fica horizontal
+  cena.add(ovo);
+
+  // Manchinhas sutis da casca (procedural, sem textura externa).
+  const manchaGeo = new THREE.SphereGeometry(1.004, 48, 32);
+  const mp = manchaGeo.attributes.position;
+  const mv = new THREE.Vector3();
+  const manchas = new Float32Array(mp.count).fill(0);
+  function hash(x, y, z) {
+    const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453;
+    return s - Math.floor(s);
+  }
+  for (let i = 0; i < mp.count; i++) {
+    mv.fromBufferAttribute(mp, i);
+    const t = (mv.y + 1) / 2;
+    const perfil = 1 - 0.22 * Math.pow(t, 2.2) + 0.03 * Math.pow(1 - t, 3);
+    mp.setXYZ(i, mv.x * perfil, mv.y * (1 + 0.28 * Math.pow(t, 1.6)), mv.z * perfil);
+    const n =
+      hash(Math.round(mv.x * 6), Math.round(mv.y * 6), Math.round(mv.z * 6)) * 0.5 +
+      hash(Math.round(mv.x * 14), Math.round(mv.y * 14), Math.round(mv.z * 14)) * 0.35 +
+      hash(Math.round(mv.x * 30), Math.round(mv.y * 30), Math.round(mv.z * 30)) * 0.15;
+    manchas[i] = Math.max(0, Math.min(1, (n - 0.55) * 2.4));
+  }
+  manchaGeo.setAttribute('aMancha', new THREE.BufferAttribute(manchas, 1));
+  manchaGeo.computeVertexNormals();
+  const manchaMat = new THREE.MeshStandardMaterial({
+    color: 0xd9b48c,
+    roughness: 0.9,
+    transparent: true,
+    opacity: 0.32,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  manchaMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'attribute float aMancha;\nvarying float vMancha;\n' + sh.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvMancha = aMancha;',
+    );
+    sh.fragmentShader = 'varying float vMancha;\n' + sh.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      'gl_FragColor.a *= vMancha;\n#include <dithering_fragment>',
+    );
+  };
+  const manchasMesh = new THREE.Mesh(manchaGeo, manchaMat);
+  manchasMesh.rotation.copy(ovo.rotation);
+  cena.add(manchasMesh);
+
+  // --- tamanho: o ovo ocupa o container (a elipse), com folga pequena ---
+  const FRAC = 0.96; // fração da elipse ocupada pelo ovo (não passa dela)
+  function ajustar() {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    const fovV = THREE.MathUtils.degToRad(camera.fov);
+    const visivelH = 2 * Math.tan(fovV / 2) * camera.position.z;
+    const visivelW = visivelH * camera.aspect;
+    const custoW = (2 * 1.28 * FRAC) / visivelW; // largura do ovo caído ≈ 2.56
+    const custoH = (2 * 1.0 * FRAC) / visivelH; // altura do ovo caído ≈ 2.0
+    const escala = Math.min(1 / custoW, 1 / custoH);
+    ovo.scale.setScalar(escala);
+    manchasMesh.scale.copy(ovo.scale);
+    camera.updateProjectionMatrix();
+  }
+  ajustar();
+  new ResizeObserver(ajustar).observe(container);
+
+  // --- animação: respiração mínima, sem girar ---
+  const relogio = new THREE.Clock();
+  let vivo = true;
+  const io = new IntersectionObserver(
+    (entradas) => { vivo = entradas.some((e) => e.isIntersecting); },
+    { threshold: 0.05 },
+  );
+  io.observe(container);
+
+  function quadro() {
+    requestAnimationFrame(quadro);
+    if (!vivo) return;
+    if (!reduzido) {
+      const t = relogio.getElapsedTime();
+      ovo.position.y = Math.sin(t * 0.8) * 0.015;
+      ovo.rotation.x = Math.sin(t * 0.35) * 0.03;
+      manchasMesh.position.copy(ovo.position);
+      manchasMesh.rotation.copy(ovo.rotation);
+    }
+    renderer.render(cena, camera);
+  }
+  quadro();
+}

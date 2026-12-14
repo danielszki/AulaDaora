@@ -138,6 +138,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
         <div class="kz-palco kz-rod" id="kz-palco" aria-label="Roda da família — núcleo central com anel de parentes">
           <svg class="kz-linhas" id="kz-linhas" aria-hidden="true"></svg>
           <div class="kz-rod__orbit" aria-hidden="true"></div>
+          <div class="kz-ovo" id="kz-ovo" aria-hidden="true" title="Ovo de Bastos — homenagem à Festa do Ovo"></div>
           <div class="kz-centro" id="kz-centro"></div>
           <div class="kz-rod__anel" id="kz-anel"></div>
           <div class="kz-overlay" id="kz-overlay" hidden></div>
@@ -930,6 +931,11 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     clearTimeout(tRedim);
     tRedim = setTimeout(() => { if (selecionado) posicionarSatelites(); }, 120);
   });
+
+  // Ovo caído 3D (Three.js) dentro da elipse orbital — carregado à parte
+  // para não pesar no script principal da roda. Falha silenciosa: o anel
+  // orbital continua como sempre foi.
+  import('../scripts/ovo-kizuna').catch(() => {});
 </script>
 
 <style is:global>
@@ -1713,6 +1719,20 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     border: 1px dotted rgba(179, 160, 106, 0.3);
   }
 
+  /* Ovo caído (homenagem à Festa do Ovo de Bastos): ocupa exatamente a
+     mesma elipse da órbita — não muda o tamanho dela. Fica atrás do
+     disco central e das linhas, à frente apenas do anel orbital. */
+  .kz-ovo {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: calc(var(--kz-rx, 200) * 2px);
+    height: calc(var(--kz-ry, 200) * 2px);
+    transform: translate(-50%, -50%);
+    z-index: 0;
+    pointer-events: none;
+  }
+  .kz-ovo canvas { display: block; width: 100%; height: 100%; }
+
   #kz-anel { position: absolute; inset: 0; z-index: 2; }
   .kz-sat {
     position: absolute;
@@ -2083,7 +2103,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-painel__hero.kz-g--m .kz-painel__chip { border-color: rgba(58, 90, 140, 0.5); color: #2f4a7c; }
 
   /* ---------- troca observável: seleção de personagem ---------- */
-  .kz-centro, .kz-sat, .kz-linhas, .kz-painel__corpo, .kz-rod__orbit {
+  .kz-centro, .kz-sat, .kz-linhas, .kz-painel__corpo, .kz-rod__orbit, .kz-ovo {
     transition: opacity 0.24s ease, transform 0.3s cubic-bezier(0.2, 1.5, 0.4, 1), filter 0.24s ease, box-shadow 0.24s ease, border-color 0.2s ease;
   }
   /* 1) o card clicado "acende" antes da troca */
@@ -2100,6 +2120,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-palco.kz-troca--out .kz-linhas { opacity: 0; }
   .kz-palco.kz-troca--out .kz-painel__corpo { opacity: 0.12; filter: blur(2px); }
   .kz-palco.kz-troca--out .kz-rod__orbit { opacity: 0.35; transform: translate(-50%, -50%) scale(0.9); }
+  .kz-palco.kz-troca--out .kz-ovo { opacity: 0.35; transform: translate(-50%, -50%) scale(0.9); }
   /* 3) o novo foco entra com vários quadros intermediários */
   .kz-palco.kz-troca--in .kz-centro { animation: kzFocoTroca 0.72s 0.06s cubic-bezier(0.22, 1.35, 0.36, 1) both; }
   @keyframes kzFocoTroca {
@@ -2139,9 +2160,10 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   }
   .kz-palco.kz-troca--in .kz-painel__corpo { animation: kzPainelTroca 0.5s 0.22s ease both; }
+  .kz-palco.kz-troca--in .kz-ovo { animation: kzOrbitaTroca 0.95s 0.05s cubic-bezier(0.22, 1.35, 0.36, 1) both; }
   @keyframes kzPainelTroca { from { opacity: 0; filter: blur(2px); } to { opacity: 1; filter: none; } }
   @media (prefers-reduced-motion: reduce) {
-    .kz-troca--in .kz-centro, .kz-troca--in .kz-sat, .kz-troca--in .kz-linhas, .kz-troca--in .kz-painel__corpo, .kz-troca--in .kz-rod__orbit, .kz-troca--in .kz-linha { animation: none !important; }
+    .kz-troca--in .kz-centro, .kz-troca--in .kz-sat, .kz-troca--in .kz-linhas, .kz-troca--in .kz-painel__corpo, .kz-troca--in .kz-rod__orbit, .kz-troca--in .kz-ovo, .kz-troca--in .kz-linha { animation: none !important; }
     .kz-sat.kz-sat--escolhido { transform: translate(-50%, -50%); }
   }
 

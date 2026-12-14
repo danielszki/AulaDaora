@@ -34,8 +34,11 @@ function completarComSeed(lista: any[], seed: any[]): any[] {
     if (!out.local && s.local) out.local = s.local;
     if (!out.profissao && s.profissao) out.profissao = s.profissao;
     if (!out.observacao && s.observacao) out.observacao = s.observacao;
-    if (!Array.isArray(out.pais) || !out.pais.length) out.pais = [...(s.pais || [])];
-    if (!Array.isArray(out.conjuges) || !out.conjuges.length) out.conjuges = [...(s.conjuges || [])];
+    // Só completa vínculos quando a coluna é NULL/ausente (registro antigo
+    // sem o campo). Lista vazia vinda da nuvem é uma escolha intencional
+    // (ex.: vínculo removido) e nunca pode ser ressuscitada pelo seed.
+    if (!Array.isArray(out.pais)) out.pais = [...(s.pais || [])];
+    if (!Array.isArray(out.conjuges)) out.conjuges = [...(s.conjuges || [])];
     return out;
   });
 }

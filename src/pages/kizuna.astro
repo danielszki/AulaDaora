@@ -204,13 +204,14 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
 </Base>
 
 <script>
-  import { fetchPessoas, isCloudEnabled } from '../scripts/data';
+  import { fetchPessoas, isCloudEnabled, deletePessoa, savePessoa } from '../scripts/data';
 
   const dataEl = document.getElementById('kz-dados');
   const evEl = document.getElementById('kz-eventos');
   const PESSOAS = dataEl ? JSON.parse(dataEl.textContent || '[]') : [];
   const seedSexoById = new Map(PESSOAS.map((p) => [p.id, p.sexo || '']));
   const EVENTOS = evEl ? JSON.parse(evEl.textContent || '[]') : [];
+  const excluidosNuvem = new Set();
   const byId = new Map(PESSOAS.map((p) => [p.id, p]));
 
   const $ = (id) => document.getElementById(id);
@@ -482,8 +483,16 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
       const p = selecionado && byId.get(selecionado);
       if (p) renderPainel(p);
       painel.classList.add('kz-painel--aberto');
+      // Em telas largas o painel lateral fica fora da tela se a página estiver rolada para cima:
+      // rola a página até a roda e o painel aparecerem juntos.
+      if (window.innerWidth > 1180) {
+        const r = painel.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > window.innerHeight) {
+          palco.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }
+      }
       const f = painel.querySelector('button, a');
-      if (f) f.focus();
+      if (f) f.focus({ preventScroll: true });
     });
   }
 
@@ -654,19 +663,32 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     renderComTransicao(anterior);
   }
 
-  /* ---------- excluir perfil (sessão atual) ---------- */
-  function excluirPessoa(id) {
+  /* ---------- excluir perfil ---------- */
+  // Remove a pessoa, os acontecimentos e qualquer referência a ela nos
+  // parentes. Se a nuvem estiver configurada e houver login, a exclusão é
+  // persistente: apaga o registro e REGRAVA cada parente sem o vínculo.
+  // Sem isso, ao recarregar, fetchPessoas() trazia a pessoa de volta —
+  // foi o erro do "cônjuge do Daniel" que reaparecia após excluir.
+  async function excluirPessoa(id) {
     const p = byId.get(id);
     if (!p) return;
-    if (!confirm(`Excluir o perfil de "${p.nome}"?\n\nIsso remove a pessoa e todos os vínculos dela (pais, cônjuges, filhos, irmãos e acontecimentos). Vale apenas para esta sessão.`)) return;
-    EVENTOS.filter((e) => e.pessoa !== id);
+    const nuvem = isCloudEnabled();
+    if (!confirm(`Excluir o perfil de "${p.nome}"?\n\nIsso remove a pessoa e todos os vínculos dela (pais, cônjuges, filhos, irmãos e acontecimentos).${nuvem ? '\n\nA exclusão é definitiva e vale para todos que visitarem o site.' : ''}`)) return;
+    excluidosNuvem.add(id);
+    for (let i = EVENTOS.length - 1; i >= 0; i--) {
+      if (EVENTOS[i].pessoa === id) EVENTOS.splice(i, 1);
+    }
     byId.delete(id);
     const idx = PESSOAS.findIndex((x) => x.id === id);
     if (idx >= 0) PESSOAS.splice(idx, 1);
+    const afetados = [];
     PESSOAS.forEach((q) => {
-      if (q.pais) q.pais = q.pais.filter((x) => x !== id);
-      if (q.conjuges) q.conjuges = q.conjuges.filter((x) => x !== id);
-      if (q.exDe) q.exDe = q.exDe.filter((x) => x !== id);
+      const antes = (q.pais || []).length + (q.conjuges || []).length + (q.exDe || []).length;
+      q.pais = (q.pais || []).filter((x) => x !== id);
+      q.conjuges = (q.conjuges || []).filter((x) => x !== id);
+      q.exDe = (q.exDe || []).filter((x) => x !== id);
+      const depois = q.pais.length + q.conjuges.length + (q.exDe || []).length;
+      if (depois !== antes) afetados.push(q);
     });
     const restante = PESSOAS.filter((x) => x.id !== id);
     if (restante.length) {
@@ -677,6 +699,23 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
       anelEl.innerHTML = '';
       painelCont.innerHTML = '<p style="text-align:center;color:#6c6248;">Não há mais perfis cadastrados.</p>';
       painel.classList.remove('kz-painel--aberto');
+    }
+    if (!nuvem) return;
+    // Persiste na nuvem: primeiro apaga a pessoa; depois regrava cada
+    // parente já sem o vínculo, senão o vínculo volta no próximo carregamento.
+    const del = await deletePessoa(id).catch((e) => ({ ok: false, error: String(e) }));
+    if (!del.ok) {
+      excluidosNuvem.delete(id);
+      alert(`A exclusão foi feita só nesta tela: não consegui apagar na nuvem (${del.error || 'sem detalhe'}).\n\nSe você apagou uma pessoa que já existia na nuvem, ela pode voltar ao recarregar. Entre com sua conta e tente excluir de novo.`);
+      return;
+    }
+    const falhas = [];
+    for (const q of afetados) {
+      const r = await savePessoa(q).catch((e) => ({ ok: false, error: String(e) }));
+      if (!r.ok) falhas.push(q.nome);
+    }
+    if (falhas.length) {
+      alert(`O perfil foi apagado, mas não consegui atualizar os vínculos de: ${falhas.join(', ')}.\n\nEssas pessoas podem continuar citando o perfil apagado. Entre com sua conta e confira.`);
     }
   }
 
@@ -828,8 +867,9 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   };
   const inicial = primeiraSelecao();
   if (inicial) selecionar(inicial, true);
-  // no desktop o painel abre por padrão; no celular/folha inferior fica fechado até pedido
-  if (window.innerWidth > 1180) painel.classList.add('kz-painel--aberto');
+  // Painel começa fechado em qualquer tela: abre só quando a pessoa toca em “Ver detalhes”.
+  // (Antes abria sozinho no desktop largo, então o clique parecia não fazer nada.)
+  painel.classList.remove('kz-painel--aberto');
 
   // 2) em paralelo, tenta hidratar com a nuvem (atualiza se vier coisa)
   (async () => {
@@ -844,7 +884,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
           }
         }
         PESSOAS.length = 0;
-        PESSOAS.push(...remoto);
+        PESSOAS.push(...remoto.filter((x) => !excluidosNuvem.has(x.id)));
         byId.clear();
         for (const p of PESSOAS) byId.set(p.id, p);
         const alvo = (selecionado && byId.has(selecionado)) ? selecionado : primeiraSelecao();

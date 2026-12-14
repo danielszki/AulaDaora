@@ -795,13 +795,18 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
   let arrasto = null;
 
   viewport.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
     if (e.target.closest('.t-card') || e.target.closest('button') || e.target.closest('.t-perfil')) return;
+    // Impede a seleção de texto/elementos fora da árvore enquanto arrasta.
+    e.preventDefault();
     arrastando = true;
     arrasto = { x: e.clientX - tx, y: e.clientY - ty };
     viewport.style.cursor = 'grabbing';
+    document.body.classList.add('t-arrastando');
   });
   window.addEventListener('mousemove', (e) => {
     if (!arrastando) return;
+    e.preventDefault();
     tx = e.clientX - arrasto.x;
     ty = e.clientY - arrasto.y;
     aplicar();
@@ -809,6 +814,17 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
   window.addEventListener('mouseup', () => {
     arrastando = false;
     viewport.style.cursor = 'grab';
+    document.body.classList.remove('t-arrastando');
+  });
+  // Se a janela perder o foco no meio do arrasto, não deixa a página travada.
+  window.addEventListener('blur', () => {
+    arrastando = false;
+    viewport.style.cursor = 'grab';
+    document.body.classList.remove('t-arrastando');
+  });
+  // Rede de segurança: bloqueia qualquer início de seleção durante o arrasto.
+  document.addEventListener('selectstart', (e) => {
+    if (arrastando) e.preventDefault();
   });
   viewport.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -844,6 +860,7 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
       toqueInicio = { x: t.clientX, y: t.clientY };
       ultimoArrastoToque = 0;
       pinca = null;
+      document.body.classList.add('t-arrastando');
     }
   }, { passive: true });
 
@@ -887,6 +904,7 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
     pinca = null;
     toqueArrasto = null;
     toqueInicio = null;
+    document.body.classList.remove('t-arrastando');
   }
   viewport.addEventListener('touchend', soltarToque, { passive: true });
   viewport.addEventListener('touchcancel', soltarToque, { passive: true });
@@ -1496,6 +1514,14 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
 </script>
 
 <style is:global>
+  /* Enquanto o usuário arrasta a árvore, nada na página pode ser selecionado. */
+  body.t-arrastando,
+  body.t-arrastando * {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    cursor: grabbing !important;
+  }
+
   .t-pagina {
     padding-top: 2rem;
     padding-bottom: 3rem;

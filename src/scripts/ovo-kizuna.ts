@@ -14,9 +14,9 @@ if (container) {
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   } catch {
-    // Sem WebGL: mantém o container vazio (o anel orbital continua ali).
-    // Nunca remove o nó: View Transitions do Astro reidratam a página.
-    container.replaceChildren();
+    // Sem WebGL: mantém a casca reserva (.kz-ovo__casca) visível e o
+    // container intacto. Nunca remove o nó: View Transitions do Astro
+    // reidratam a página.
     throw new Error('ovo-kizuna: WebGL indisponível');
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));

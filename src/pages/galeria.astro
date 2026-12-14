@@ -22,12 +22,6 @@ ${pessoas.map((p) => {
   return `<option value="pessoa:${p.id}">${nome}${sufixo ? ' · ' + sufixo : ''}</option>`;
 }).join('')}
 </optgroup>
-<optgroup label="Álbuns existentes">
-${albuns.map((a) => {
-  const titulo = esc(a.titulo);
-  return `<option value="album:${a.id}">${titulo} · ${a.periodo}</option>`;
-}).join('')}
-</optgroup>
 <option value="__novo__">+ Adicionar nova pessoa/família</option>
 `;
 ---
@@ -42,23 +36,28 @@ ${albuns.map((a) => {
 
       <!-- Álbuns existentes -->
       <section class="albuns">
-        <div class="album">
+        <div class="album album--video">
           <div class="album__topo">
             <h2>Bastos ao longo dos anos</h2>
             <span class="pill">Vídeo · 28/09/2026</span>
           </div>
-          <div class="album__video">
-            <video controls preload="metadata" poster="/videos/vid-poster.jpg">
-              <source src="/videos/VID-20260928-WA0000.mp4" type="video/mp4" />
-              Seu navegador não suporta vídeos.
-            </video>
+          <div class="album__video-bloco">
+            <div class="album__video">
+              <video controls preload="metadata" poster="/videos/vid-poster.jpg">
+                <source src="/videos/VID-20260928-WA0000.mp4" type="video/mp4" />
+                Seu navegador não suporta vídeos.
+              </video>
+            </div>
+            <div class="album__lado">
+              <p class="album__legenda">
+                Do passeio pela Festa do Ovo até as fotos antigas da família — reviva o
+                reencontro com Bastos que a
+                <a href="/pessoa/noriko-oyama">Noriko</a> conta em{" "}
+                <a href="/historias#viagem-a-bastos">“A viagem a Bastos”</a>.
+              </p>
+              <a class="btn btn--ghost album__lado-link" href="/historias#viagem-a-bastos">Ler a história da viagem</a>
+            </div>
           </div>
-          <p class="album__legenda">
-            Do passeio pela Festa do Ovo até as fotos antigas da família — reviva o
-            reencontro com Bastos que a
-            <a href="/pessoa/noriko-oyama">Noriko</a> conta em{" "}
-            <a href="/historias#viagem-a-bastos">“A viagem a Bastos”</a>.
-          </p>
         </div>
 
         {albuns.map((album) => (
@@ -86,12 +85,22 @@ ${albuns.map((a) => {
         ))}
       </section>
 
+      <!-- Arquivos enviados pela família (carregados da nuvem) -->
+      <section class="album album--envios" id="album-envios" hidden>
+        <div class="album__topo">
+          <h2>Enviados pela família</h2>
+          <span class="pill" id="envios-pill"></span>
+        </div>
+        <div class="album__grade" id="envios-grade"></div>
+      </section>
+
       <!-- Envio de fotos e vídeos (no fim da página) -->
       <section class="envio">
         <div class="envio__card">
           <h2>📷 Enviar uma foto ou vídeo</h2>
           <p class="envio__dica">
-            Escolha um arquivo, informe para quem pertence e o álbum onde vai.
+            Escolha um arquivo e informe de quem ele é. O envio aparece em
+            “Enviados pela família”, logo abaixo dos álbuns.
           </p>
 
           <form id="f-envio-foto" class="envio__form">
@@ -112,14 +121,7 @@ ${albuns.map((a) => {
             <div id="novo-familia-campo" class="envio__linha" hidden>
               <label class="envio__label">
                 <span>Nome da nova pessoa/família</span>
-                <input type="text" id="f-novo-nome" placeholder="Ex.: Tia Maria" required />
-              </label>
-            </div>
-
-            <div class="envio__linha">
-              <label class="envio__label">
-                <span>Legenda / descrição</span>
-                <input type="text" id="f-legenda" placeholder="O que aparece no arquivo?" />
+                <input type="text" id="f-novo-nome" placeholder="Ex.: Tia Maria" />
               </label>
             </div>
 
@@ -169,8 +171,8 @@ ${albuns.map((a) => {
   </div>
 
   <script>
-    import { uploadPhoto, isCloudEnabled } from '../scripts/data';
-    window.__katoCloud = Object.assign(window.__katoCloud || {}, { uploadPhoto, isCloudEnabled });
+    import { uploadPhoto, isCloudEnabled, listUploads } from '../scripts/data';
+    window.__katoCloud = Object.assign(window.__katoCloud || {}, { uploadPhoto, isCloudEnabled, listUploads });
 
     /* ---------- Envio de fotos e vídeos ---------- */
     const form = document.getElementById('f-envio-foto');
@@ -203,27 +205,38 @@ ${albuns.map((a) => {
       }
 
       const btn = document.getElementById('b-enviar');
-      btn.disabled = true;
-      btn.textContent = 'Enviando…';
 
       const destino = selFamilia.value;
       const nomeNovo = inputNovo.value.trim();
-      const legenda = document.getElementById('f-legenda').value.trim();
 
-      let alvo = destino;
-      if (destino === '__novo__' && nomeNovo) {
-        alvo = `nova:${nomeNovo}`;
+      let alvo = destino.replace(/^pessoa:/, '');
+      if (destino === '__novo__') {
+        if (!nomeNovo) {
+          fb.textContent = 'Informe o nome da nova pessoa/família.';
+          fb.className = 'envio__feedback envio__feedback--erro';
+          return;
+        }
+        alvo = 'nova-' + nomeNovo;
       }
+      if (!alvo) {
+        fb.textContent = 'Escolha de quem é o arquivo.';
+        fb.className = 'envio__feedback envio__feedback--erro';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Enviando…';
 
       try {
         const cloud = window.__katoCloud;
         if (cloud && cloud.isCloudEnabled()) {
-          const r = await cloud.uploadPhoto(arquivo);
+          const r = await cloud.uploadPhoto(arquivo, alvo);
           if (!r.ok) throw new Error(r.error || 'Falha no upload');
-          fb.textContent = `Arquivo enviado com sucesso! URL: ${r.url}`;
+          fb.textContent = `Arquivo enviado! Ele já aparece em “Enviados pela família”.`;
           fb.className = 'envio__feedback envio__feedback--ok';
           form.reset();
           campoNovo.hidden = true;
+          await carregarEnvios();
         } else {
           fb.textContent = 'Nuvem não configurada. Nada foi enviado.';
           fb.className = 'envio__feedback envio__feedback--erro';
@@ -330,6 +343,82 @@ ${albuns.map((a) => {
       if (e.key === 'ArrowLeft') anterior();
       if (e.key === 'ArrowRight') proxima();
     });
+
+    /* ---------- Enviados pela família (arquivos da nuvem) ---------- */
+    const enviosSec = document.getElementById('album-envios');
+    const enviosGrade = document.getElementById('envios-grade');
+    const enviosPill = document.getElementById('envios-pill');
+
+    function nomeDestino(slug) {
+      if (!slug || slug === 'familia') return 'Família';
+      const opt = Array.from(selFamilia.options).find((o) => o.value === 'pessoa:' + slug);
+      if (opt) return (opt.textContent || '').split(' · ')[0];
+      if (slug.startsWith('nova-')) return 'Nova: ' + slug.slice(5).replace(/-/g, ' ');
+      return slug;
+    }
+
+    async function carregarEnvios() {
+      const cloud = window.__katoCloud;
+      if (!enviosSec || !enviosGrade || !enviosPill) return;
+      if (!cloud || typeof cloud.listUploads !== 'function') return;
+
+      const r = await cloud.listUploads();
+      if (!r.ok) {
+        console.warn('Não foi possível carregar os envios:', r.error);
+        enviosSec.hidden = true;
+        return;
+      }
+      enviosGrade.innerHTML = '';
+      if (!r.itens.length) {
+        enviosSec.hidden = true;
+        return;
+      }
+
+      enviosSec.hidden = false;
+      enviosPill.textContent = `${r.itens.length} ${r.itens.length === 1 ? 'arquivo' : 'arquivos'}`;
+
+      const grupo = [];
+      r.itens.forEach((item) => {
+        const de = nomeDestino(item.destino);
+        if (item.tipo === 'video') {
+          const div = document.createElement('div');
+          div.className = 'album__item album__item--video';
+          const v = document.createElement('video');
+          v.controls = true;
+          v.preload = 'metadata';
+          v.src = item.url;
+          v.setAttribute('aria-label', 'Vídeo enviado por ' + de);
+          div.appendChild(v);
+          enviosGrade.appendChild(div);
+        } else {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'album__item';
+          btn.setAttribute('aria-label', 'Foto enviada por ' + de);
+          const img = document.createElement('img');
+          img.src = item.url;
+          img.alt = 'Foto enviada por ' + de;
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          btn.appendChild(img);
+          enviosGrade.appendChild(btn);
+          grupo.push(btn);
+        }
+      });
+
+      if (grupo.length) {
+        const gi = grupos.length;
+        grupos.push(grupo);
+        grupo.forEach((item, fi) => {
+          item.addEventListener('click', (e) => {
+            e.preventDefault();
+            abrir(gi, fi, item);
+          });
+        });
+      }
+    }
+
+    carregarEnvios();
   </script>
 
   <style>
@@ -439,6 +528,29 @@ ${albuns.map((a) => {
       background: var(--montanha-claro);
     }
 
+    button.album__item {
+      width: 100%;
+      padding: 0;
+      font: inherit;
+      cursor: zoom-in;
+    }
+
+    .album--envios {
+      margin: 1.5rem 0 2rem;
+    }
+
+    .album__item--video {
+      display: flex;
+      align-items: center;
+      background: #000;
+    }
+
+    .album__item--video video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
     .album__item img {
       width: 100%;
       height: 100%;
@@ -477,21 +589,69 @@ ${albuns.map((a) => {
       font-weight: 600;
     }
 
+    .album__video-bloco {
+      display: flex;
+      align-items: center;
+      gap: 1.8rem;
+    }
+
+    .album--video {
+      margin-bottom: 1.8rem;
+      padding: 1.2rem 1.4rem 1.4rem;
+      background: #fff;
+      border: 1px solid var(--montanha);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .album__lado {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1rem;
+      max-width: 34rem;
+      padding-top: 0.2rem;
+    }
+
+    .album__lado .album__legenda {
+      margin: 0;
+      font-size: 1rem;
+      line-height: 1.65;
+      max-width: none;
+    }
+
+    @media (max-width: 720px) {
+      .album__video-bloco {
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+      }
+      .album__lado {
+        width: 100%;
+        max-width: none;
+        align-items: stretch;
+        text-align: left;
+      }
+      .album__lado-link {
+        align-self: flex-start;
+      }
+    }
+
     .album__video {
-      width: fit-content;
+      width: 300px;
       max-width: 100%;
       border-radius: 12px;
       overflow: hidden;
       border: 1px solid var(--montanha);
       background: #000;
       box-shadow: var(--shadow);
+      flex: 0 0 auto;
     }
 
     .album__video video {
       display: block;
-      width: auto;
-      height: min(60vh, 520px);
-      max-width: 100%;
+      width: 100%;
+      height: auto;
     }
 
     /* ---- Lightbox / carrossel de fotos (igual ao index) ---- */

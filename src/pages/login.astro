@@ -50,8 +50,8 @@ const clerkAtivo = clerkEnabled();
       </div>
 
       <p style="margin-top: 1.4rem; font-size: 0.9rem; color: var(--texto-suave);">
-        Sem configuração de nuvem, o site funciona com armazenamento local do dispositivo.
-        Veja <code>supabase/schema.sql</code> e as variáveis <code>PUBLIC_SUPABASE_URL</code> / <code>PUBLIC_SUPABASE_ANON_KEY</code>.
+        Todo o conteúdo do site fica na nuvem (Supabase). Para entrar, use o e-mail
+        e senha combinado com a família ou a conta Google.
       </p>
     </div>
   </section>
@@ -68,7 +68,7 @@ const clerkAtivo = clerkEnabled();
 
     async function atualizar() {
       if (!isCloudEnabled()) {
-        msg.textContent = 'Nuvem não configurada: usando armazenamento local do dispositivo.';
+        msg.textContent = 'A nuvem não está configurada. O envio de fotos e as alterações ficam indisponíveis até configurar.';
         form.hidden = true;
         social.hidden = true;
         logado.hidden = true;

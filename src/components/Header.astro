@@ -34,7 +34,7 @@ const current = Astro.url.pathname.replace(/\/$/, '') || '/';
           ))
         }
       </ul>
-      <div id="menu-auth-wrap">
+      <div id="menu-auth-wrap" data-clerk={clerkAtivo ? '1' : '0'}>
         <div class="menu__auth">
           {
             clerkAtivo ? (
@@ -59,6 +59,7 @@ const current = Astro.url.pathname.replace(/\/$/, '') || '/';
         (function () {
           const wrap = document.getElementById('menu-auth-wrap');
           if (!wrap) return;
+          const clerkAtivo = wrap.dataset.clerk === '1';
           const container = wrap.querySelector('.menu__auth');
 
           function montarLogado(email) {
@@ -109,7 +110,6 @@ const current = Astro.url.pathname.replace(/\/$/, '') || '/';
             if (!temSessao) return;
             const email =
               c.user?.primaryEmailAddress?.emailAddress ||
-              c.user?.email_addresses?.[0]?.emailAddress ||
               '';
             montarLogado(email);
           }

@@ -99,16 +99,66 @@ export async function deletePessoa(id: string): Promise<{ ok: boolean; error?: s
   }
 }
 
-export async function uploadPhoto(file: File): Promise<{ ok: boolean; url?: string; error?: string }> {
+export async function uploadPhoto(file: File, destino?: string): Promise<{ ok: boolean; url?: string; error?: string }> {
   const sb = getSupabase();
   if (!sb) return { ok: false, error: 'Nuvem não configurada.' };
   try {
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
-    const path = `pessoas/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const pasta = limparDestino(destino);
+    const path = `pessoas/${pasta}--${Date.now()}--${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const { error } = await sb.storage.from('fotos').upload(path, file, { cacheControl: '3600', upsert: false });
     if (error) throw error;
     const { data } = sb.storage.from('fotos').getPublicUrl(path);
     return { ok: true, url: data.publicUrl };
+  } catch (e: any) {
+    return { ok: false, error: e?.message || String(e) };
+  }
+}
+
+/** Normaliza o destino escolhido no envio para um prefixo seguro de arquivo. */
+function limparDestino(destino?: string): string {
+  const bruto = String(destino || 'familia').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const limpo = bruto.replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+  return limpo || 'familia';
+}
+
+export interface UploadItem {
+  name: string;
+  url: string;
+  destino: string;
+  tipo: 'imagem' | 'video';
+  criadoEm: string;
+}
+
+/**
+ * Lista os arquivos enviados na pasta pública `pessoas` do bucket `fotos`.
+ * O nome do arquivo carrega o destino: `<destino>--<timestamp>--<aleatório>.<ext>`.
+ */
+export async function listUploads(): Promise<{ ok: boolean; itens?: UploadItem[]; error?: string }> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, error: 'Nuvem não configurada.' };
+  try {
+    const { data, error } = await sb
+      .storage.from('fotos')
+      .list('pessoas', { limit: 100, sortBy: { column: 'created_at', order: 'desc' } });
+    if (error) throw error;
+    const itens: UploadItem[] = (data || [])
+      .filter((o: any) => o?.name && !o.name.startsWith('.'))
+      .map((o: any) => {
+        const m = /^([a-z0-9_-]+)--\d{13}--[a-z0-9]+\.([a-z0-9]+)$/i.exec(o.name);
+        const destino = m ? m[1] : 'familia';
+        const ext = ((m ? m[2] : o.name.split('.').pop()) || '').toLowerCase();
+        const tipo: UploadItem['tipo'] = /^(mp4|webm|mov|m4v|ogv)$/.test(ext) ? 'video' : 'imagem';
+        const { data: pub } = sb.storage.from('fotos').getPublicUrl('pessoas/' + o.name);
+        return {
+          name: o.name,
+          url: pub.publicUrl,
+          destino,
+          tipo,
+          criadoEm: o.created_at || o.updated_at || '',
+        };
+      });
+    return { ok: true, itens };
   } catch (e: any) {
     return { ok: false, error: e?.message || String(e) };
   }

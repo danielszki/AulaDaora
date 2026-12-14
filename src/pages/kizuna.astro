@@ -437,7 +437,6 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
 
     const bioCurta = p.bio ? (p.bio.length > 150 ? p.bio.slice(0, 148).trim() + '…' : p.bio) : '';
     centroEl.innerHTML = `<article class="kz-foco${p.sexo ? ' kz-g--' + String(p.sexo).toLowerCase() : ''}" data-tem-foto="${p.foto ? 1 : 0}">
-      <span class="kz-foco__selo">Pessoa em foco</span>
       <div class="kz-foco__foto">${fotoHTML(p, 'kz-avt--foco')}</div>
       <h2 class="kz-foco__nome">${esc(p.nome)}</h2>
       <p class="kz-foco__anos">${esc(anos(p))}</p>
@@ -480,6 +479,8 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     });
     const ab = centroEl.querySelector('[data-abrir-painel]');
     if (ab) ab.addEventListener('click', () => {
+      const p = selecionado && byId.get(selecionado);
+      if (p) renderPainel(p);
       painel.classList.add('kz-painel--aberto');
       const f = painel.querySelector('button, a');
       if (f) f.focus();
@@ -602,11 +603,15 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
       <div class="kz-painel__acoes">
         <a class="btn" href="/pessoa/${esc(p.id)}">Ver perfil completo</a>
         <a class="btn btn--ghost" href="/arvore?focar=${esc(p.id)}">Ver na árvore</a>
+        <button type="button" class="btn btn--fantasma kz-painel__excluir" data-excluir="${esc(p.id)}">Excluir perfil</button>
       </div>`;
 
     painelCont.querySelectorAll('[data-nav]').forEach((a) => {
       a.addEventListener('click', () => selecionar(a.dataset.nav));
     });
+
+    const btEx = painelCont.querySelector('[data-excluir]');
+    if (btEx) btEx.addEventListener('click', () => excluirPessoa(btEx.dataset.excluir));
   }
 
   /* ---------- seleção e navegação ---------- */
@@ -647,6 +652,32 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     selecionado = anterior;
     btnVoltar.disabled = historico.length === 0;
     renderComTransicao(anterior);
+  }
+
+  /* ---------- excluir perfil (sessão atual) ---------- */
+  function excluirPessoa(id) {
+    const p = byId.get(id);
+    if (!p) return;
+    if (!confirm(`Excluir o perfil de "${p.nome}"?\n\nIsso remove a pessoa e todos os vínculos dela (pais, cônjuges, filhos, irmãos e acontecimentos). Vale apenas para esta sessão.`)) return;
+    EVENTOS.filter((e) => e.pessoa !== id);
+    byId.delete(id);
+    const idx = PESSOAS.findIndex((x) => x.id === id);
+    if (idx >= 0) PESSOAS.splice(idx, 1);
+    PESSOAS.forEach((q) => {
+      if (q.pais) q.pais = q.pais.filter((x) => x !== id);
+      if (q.conjuges) q.conjuges = q.conjuges.filter((x) => x !== id);
+      if (q.exDe) q.exDe = q.exDe.filter((x) => x !== id);
+    });
+    const restante = PESSOAS.filter((x) => x.id !== id);
+    if (restante.length) {
+      selecionar(restante[0].id, true);
+    } else {
+      selecionado = null;
+      centroEl.innerHTML = '';
+      anelEl.innerHTML = '';
+      painelCont.innerHTML = '<p style="text-align:center;color:#6c6248;">Não há mais perfis cadastrados.</p>';
+      painel.classList.remove('kz-painel--aberto');
+    }
   }
 
   function atualizarURL(id) {
@@ -1492,6 +1523,18 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
   .kz-painel__evs strong { color: #8a7d5c; }
   .kz-painel__acoes { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1.2rem; }
   .kz-painel__acoes .btn { flex: 1; justify-content: center; text-decoration: none; text-align: center; }
+  .kz-painel__acoes .kz-painel__excluir {
+    flex: 1;
+    justify-content: center;
+    text-align: center;
+    background: transparent;
+    border: 1.5px solid #b06a5c;
+    color: #b06a5c;
+  }
+  .kz-painel__acoes .kz-painel__excluir:hover {
+    background: #b06a5c;
+    color: #fffdf8;
+  }
 
   /* mini-linha de parente no painel */
   .kz-mini {

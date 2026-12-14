@@ -600,7 +600,7 @@ const destaques = (albuns.find((a) => a.id === 'fotos-antigas')?.fotos || []).sl
     .album__video-bloco {
       display: flex;
       align-items: center;
-      gap: 2.6rem;
+      gap: 4.5rem;
     }
 
     .album--video {
@@ -656,11 +656,11 @@ const destaques = (albuns.find((a) => a.id === 'fotos-antigas')?.fotos || []).sl
       transform: scale(1.05);
     }
 
-    @media (max-width: 720px) {
+    @media (max-width: 860px) {
       .album__video-bloco {
         flex-direction: column;
         align-items: center;
-        gap: 1rem;
+        gap: 1.6rem;
       }
       .album__lado {
         width: 100%;

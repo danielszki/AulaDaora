@@ -17,12 +17,15 @@ if (container) {
     // Sem WebGL: mantém a casca reserva (.kz-ovo__casca) visível e o
     // container intacto. Nunca remove o nó: View Transitions do Astro
     // reidratam a página.
-    throw new Error('ovo-kizuna: WebGL indisponível');
+    return;
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
+  // Com WebGL: esconde a casca reserva e usa o canvas 3D por cima dela.
+  const casca = container.querySelector('.kz-ovo__casca');
+  if (casca instanceof HTMLElement) casca.style.display = 'none';
   container.appendChild(renderer.domElement);
 
   const cena = new THREE.Scene();
@@ -31,13 +34,13 @@ if (container) {
 
   // --- luz: quente principal + fria de preenchimento + rim rosé ---
   cena.add(new THREE.HemisphereLight(0xfff6e8, 0xd8c4b2, 0.9));
-  const chave = new THREE.DirectionalLight(0xfff1dd, 2.4);
+  const chave = new THREE.DirectionalLight(0xfff1dd, 1.6);
   chave.position.set(-3.5, 4.5, 5);
   cena.add(chave);
-  const preenchimento = new THREE.DirectionalLight(0xdde8ff, 0.7);
+  const preenchimento = new THREE.DirectionalLight(0xdde8ff, 0.5);
   preenchimento.position.set(4, -1.5, 4);
   cena.add(preenchimento);
-  const rim = new THREE.DirectionalLight(0xf3c6d4, 1.1);
+  const rim = new THREE.DirectionalLight(0xf3c6d4, 0.7);
   rim.position.set(0.5, 2.5, -4);
   cena.add(rim);
 
@@ -110,7 +113,7 @@ if (container) {
   cena.add(manchasMesh);
 
   // --- tamanho: o ovo ocupa o container (a elipse), com folga pequena ---
-  const FRAC = 0.96; // fração da elipse ocupada pelo ovo (não passa dela)
+  const FRAC = 0.72; // o ovo ocupa ~72% da elipse: fica “dentro” dela, sem cobrir os satélites
   function ajustar() {
     const w = container.clientWidth;
     const h = container.clientHeight;

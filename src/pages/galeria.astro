@@ -1,7 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
 import { albuns, pessoas } from '../data/familia';
-import { uploadPhoto, isCloudEnabled } from '../scripts/data';
 
 function esc(s: string): string {
   return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,60 +39,6 @@ ${albuns.map((a) => {
       <p class="lead">
         Fotos enviadas pela família no grupo. Toque numa foto para ampliar.
       </p>
-
-      <!-- Envio de fotos -->
-      <section class="envio">
-        <div class="envio__card">
-          <h2>📷 Enviar uma foto nova</h2>
-          <p class="envio__dica">
-            Escolha uma imagem, informe para quem pertence e o álbum onde vai.
-          </p>
-
-          <form id="f-envio-foto" class="envio__form">
-            <div class="envio__linha">
-              <label class="envio__label">
-                <span>Foto (imagem)</span>
-                <input type="file" id="f-arquivo" accept="image/*" required />
-              </label>
-            </div>
-
-            <div class="envio__linha">
-              <label class="envio__label">
-                <span>Para quem é esta foto?</span>
-                <select id="f-familia" required set:html={opcoesHTML}></select>
-              </label>
-            </div>
-
-            <div id="novo-familia-campo" class="envio__linha" hidden>
-              <label class="envio__label">
-                <span>Nome da nova pessoa/família</span>
-                <input type="text" id="f-novo-nome" placeholder="Ex.: Tia Maria" required />
-              </label>
-            </div>
-
-            <div class="envio__linha">
-              <label class="envio__label">
-                <span>Legenda / descrição</span>
-                <input type="text" id="f-legenda" placeholder="O que está na foto?" />
-              </label>
-            </div>
-
-            <div class="envio__linha envio__botoes">
-              <button type="submit" class="btn btn--destaque" id="b-enviar">
-                Enviar foto
-              </button>
-              <button type="button" class="btn btn--ghost" id="b-cancelar">Cancelar</button>
-            </div>
-          </form>
-
-          <p id="f-envio-feedback" class="envio__feedback"></p>
-
-          <p class="envio__aviso">
-            Precisa estar logado (Google/Clerk) para enviar. Se não estiver, o
-            arquivo será salvo apenas neste dispositivo.
-          </p>
-        </div>
-      </section>
 
       <!-- Álbuns existentes -->
       <section class="albuns">
@@ -140,6 +85,60 @@ ${albuns.map((a) => {
           </section>
         ))}
       </section>
+
+      <!-- Envio de fotos e vídeos (no fim da página) -->
+      <section class="envio">
+        <div class="envio__card">
+          <h2>📷 Enviar uma foto ou vídeo</h2>
+          <p class="envio__dica">
+            Escolha um arquivo, informe para quem pertence e o álbum onde vai.
+          </p>
+
+          <form id="f-envio-foto" class="envio__form">
+            <div class="envio__linha">
+              <label class="envio__label">
+                <span>Arquivo (foto ou vídeo)</span>
+                <input type="file" id="f-arquivo" accept="image/*,video/*" required />
+              </label>
+            </div>
+
+            <div class="envio__linha">
+              <label class="envio__label">
+                <span>Para quem é este arquivo?</span>
+                <select id="f-familia" required set:html={opcoesHTML}></select>
+              </label>
+            </div>
+
+            <div id="novo-familia-campo" class="envio__linha" hidden>
+              <label class="envio__label">
+                <span>Nome da nova pessoa/família</span>
+                <input type="text" id="f-novo-nome" placeholder="Ex.: Tia Maria" required />
+              </label>
+            </div>
+
+            <div class="envio__linha">
+              <label class="envio__label">
+                <span>Legenda / descrição</span>
+                <input type="text" id="f-legenda" placeholder="O que aparece no arquivo?" />
+              </label>
+            </div>
+
+            <div class="envio__linha envio__botoes">
+              <button type="submit" class="btn btn--destaque" id="b-enviar">
+                Enviar arquivo
+              </button>
+              <button type="button" class="btn btn--ghost" id="b-cancelar">Cancelar</button>
+            </div>
+          </form>
+
+          <p id="f-envio-feedback" class="envio__feedback"></p>
+
+          <p class="envio__aviso">
+            Precisa estar logado (e-mail/senha ou Google/Clerk) com permissão
+            para enviar. O arquivo vai para a nuvem.
+          </p>
+        </div>
+      </section>
     </div>
   </section>
 
@@ -170,7 +169,10 @@ ${albuns.map((a) => {
   </div>
 
   <script>
-    /* ---------- Envio de fotos ---------- */
+    import { uploadPhoto, isCloudEnabled } from '../scripts/data';
+    window.__katoCloud = Object.assign(window.__katoCloud || {}, { uploadPhoto, isCloudEnabled });
+
+    /* ---------- Envio de fotos e vídeos ---------- */
     const form = document.getElementById('f-envio-foto');
     const selFamilia = document.getElementById('f-familia');
     const campoNovo = document.getElementById('novo-familia-campo');
@@ -193,8 +195,9 @@ ${albuns.map((a) => {
       ev.preventDefault();
       const arquivo = document.getElementById('f-arquivo').files?.[0];
       if (!arquivo) return;
-      if (!arquivo.type.startsWith('image/')) {
-        fb.textContent = 'Selecione uma imagem válida.';
+      const tipo = arquivo.type || '';
+      if (!tipo.startsWith('image/') && !tipo.startsWith('video/')) {
+        fb.textContent = 'Selecione uma foto ou um vídeo válido.';
         fb.className = 'envio__feedback envio__feedback--erro';
         return;
       }
@@ -217,12 +220,12 @@ ${albuns.map((a) => {
         if (cloud && cloud.isCloudEnabled()) {
           const r = await cloud.uploadPhoto(arquivo);
           if (!r.ok) throw new Error(r.error || 'Falha no upload');
-          fb.textContent = `Foto enviada com sucesso! URL: ${r.url}`;
+          fb.textContent = `Arquivo enviado com sucesso! URL: ${r.url}`;
           fb.className = 'envio__feedback envio__feedback--ok';
           form.reset();
           campoNovo.hidden = true;
         } else {
-          fb.textContent = 'Nuvem não configurada. Foto não pôde ser enviada.';
+          fb.textContent = 'Nuvem não configurada. Nada foi enviado.';
           fb.className = 'envio__feedback envio__feedback--erro';
         }
       } catch (e) {
@@ -230,7 +233,7 @@ ${albuns.map((a) => {
         fb.className = 'envio__feedback envio__feedback--erro';
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Enviar foto';
+        btn.textContent = 'Enviar arquivo';
       }
     });
 
@@ -475,7 +478,8 @@ ${albuns.map((a) => {
     }
 
     .album__video {
-      max-width: 640px;
+      width: fit-content;
+      max-width: 100%;
       border-radius: 12px;
       overflow: hidden;
       border: 1px solid var(--montanha);
@@ -484,8 +488,10 @@ ${albuns.map((a) => {
     }
 
     .album__video video {
-      width: 100%;
       display: block;
+      width: auto;
+      height: min(60vh, 520px);
+      max-width: 100%;
     }
 
     /* ---- Lightbox / carrossel de fotos (igual ao index) ---- */

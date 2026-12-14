@@ -652,7 +652,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
     btnRodProx.disabled = !temProximo;
     const anterior = temAnterior ? byId.get(historico[cursorHistorico - 1]) : null;
     const proximo = temProximo ? byId.get(historico[cursorHistorico + 1]) : null;
-    const rotuloAnt = `Voltar a ${anterior ? anterior.nome : 'o familiar anterior'}`;
+    const rotuloAnt = anterior ? `Voltar a ${anterior.nome}` : 'Voltar ao familiar anterior';
     const rotuloProx = `Próximo: ${proximo ? proximo.nome : ''}`;
     btnVoltar.setAttribute('aria-label', rotuloAnt);
     btnRodVoltar.setAttribute('aria-label', rotuloAnt);

@@ -24,6 +24,8 @@ ${pessoas.map((p) => {
 </optgroup>
 <option value="__novo__">+ Adicionar nova pessoa/família</option>
 `;
+
+const destaques = (albuns.find((a) => a.id === 'fotos-antigas')?.fotos || []).slice(0, 6);
 ---
 <Base title="Galeria de Fotos" description="Álbuns de fotos da Família Kato por época.">
   <section class="section">
@@ -56,6 +58,13 @@ ${pessoas.map((p) => {
                 <a href="/historias#viagem-a-bastos">“A viagem a Bastos”</a>.
               </p>
               <a class="btn btn--ghost album__lado-link" href="/historias#viagem-a-bastos">Ler a história da viagem</a>
+              <div class="album__lado-fotos">
+                {destaques.map((foto) => (
+                  <a class="album__lado-foto" href={`/fotos/${foto}`} target="_blank" rel="noopener">
+                    <img src={`/fotos/${foto}`} alt="Foto antiga da família" loading="lazy" />
+                  </a>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -618,6 +627,34 @@ ${pessoas.map((p) => {
       font-size: 1rem;
       line-height: 1.65;
       max-width: none;
+    }
+
+    .album__lado-fotos {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+      width: 100%;
+      max-width: 400px;
+      margin-top: 0.4rem;
+    }
+
+    .album__lado-foto {
+      display: block;
+      aspect-ratio: 1;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--montanha);
+    }
+
+    .album__lado-foto img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.3s ease;
+    }
+
+    .album__lado-foto:hover img {
+      transform: scale(1.05);
     }
 
     @media (max-width: 720px) {

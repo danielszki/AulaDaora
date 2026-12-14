@@ -819,7 +819,7 @@ const eventosJSON = eventos.map((e) => ({ ano: e.ano, titulo: e.titulo, pessoa: 
         const alvo = (selecionado && byId.has(selecionado)) ? selecionado : primeiraSelecao();
         if (alvo) selecionar(alvo, true);
       }
-    } catch (e) { console.warn('Kizuna: nuvem indisponível, usando dados locais.', e); }
+    } catch (e) { console.warn('Kizuna: não foi possível carregar da nuvem; exibindo o seed até reconectar.', e); }
   })().catch((e) => console.error('Kizuna: falha no arranque.', e));
 
   let tRedim;

@@ -8,7 +8,7 @@ function geracaoTxt(g: number): string {
   return `${ordinais[g - 1] ?? `${g}ª`} geração`;
 }
 
-// Mesma forma de registro usada pela árvore (kato-arvore-v1)
+// Mesma forma de registro usada pela árvore (gravada na nuvem)
 function pessoaRegistro(p: (typeof pessoas)[number]) {
   return {
     id: p.id,
@@ -54,7 +54,7 @@ const ordenadas = [...pessoas].sort((a, b) => a.geracao - b.geracao || a.nome.lo
       </div>
 
       <div class="admin__grade">
-        {/* ---- Cadastrar pessoa (grava no mesmo storage da árvore) ---- */}
+        {/* ---- Cadastrar pessoa (grava direto na nuvem) ---- */}
         <form class="form" id="f-nova">
           <h2>Cadastrar pessoa nova</h2>
           <label>
@@ -110,9 +110,9 @@ const ordenadas = [...pessoas].sort((a, b) => a.geracao - b.geracao || a.nome.lo
       <section class="form form--backup" aria-label="Cópias de segurança">
         <h2>Cópias de segurança</h2>
         <p class="dica">
-          O arquivo das alterações fica no navegador deste dispositivo. Antes de
-          mudar de computador ou limpar o histórico, <strong>exporte</strong> um JSON
-          e depois <strong>importe</strong> no outro dispositivo.
+          Tudo é gravado direto na nuvem (Supabase) e aparece para todos os
+          dispositivos. Use <strong>exportar</strong> para guardar uma cópia do
+          arquivo e <strong>importar</strong> para enviar um backup de volta à nuvem.
         </p>
         <div class="form__linha form__linha--3">
           <button class="btn" id="b-exportar" type="button">Exportar arquivo (JSON)</button>
@@ -120,7 +120,7 @@ const ordenadas = [...pessoas].sort((a, b) => a.geracao - b.geracao || a.nome.lo
             Importar arquivo…
             <input type="file" id="b-importar" accept=".json,application/json" />
           </label>
-          <button class="btn btn--ghost" id="b-restaurar" type="button">Restaurar o original</button>
+          <button class="btn btn--ghost" id="b-restaurar" type="button">Recarregar da nuvem</button>
         </div>
         <p class="form__feedback" id="b-feedback" role="status"></p>
       </section>
@@ -129,7 +129,7 @@ const ordenadas = [...pessoas].sort((a, b) => a.geracao - b.geracao || a.nome.lo
       <section class="aviso" aria-label="Limitações atuais">
         <h2>O que ainda não fazemos aqui</h2>
         <ul>
-          <li><strong>O salvamento é por dispositivo.</strong> Para compartilhar as alterações entre a família, o arquivo editado precisa ser gravado em um banco de dados na internet — etapa planejada, exige configurar esse serviço e alguém autorizado.</li>
+          <li><strong>O arquivo fica na nuvem.</strong> As alterações são gravadas no Supabase e aparecem em todos os dispositivos; para editar é preciso estar logado com permissão de escrita.</li>
           <li>Histórias, eventos da linha do tempo e álbuns continuam sendo editados direto no arquivo do projeto (por quem cuida do site).</li>
           <li>Envio de fotos precisa de um serviço de armazenamento; sem ele, fotos entram pelo route do administrador do site.</li>
         </ul>
@@ -140,9 +140,10 @@ const ordenadas = [...pessoas].sort((a, b) => a.geracao - b.geracao || a.nome.lo
 </Base>
 
 <script>
-  import { savePessoa, isCloudEnabled } from '../scripts/data';
+  import { fetchPessoas, savePessoa, isCloudEnabled } from '../scripts/data';
   import { getSession, getClerkToken } from '../scripts/supabase';
   window.__katoCloud = Object.assign(window.__katoCloud || {}, {
+    fetchPessoas,
     savePessoa,
     isCloudEnabled,
     getSession,
@@ -152,18 +153,15 @@ const ordenadas = [...pessoas].sort((a, b) => a.geracao - b.geracao || a.nome.lo
 </script>
 
 <script define:vars={{ seed, geracaoMaxima }}>
-  const CHAVE = 'kato-arvore-v1';
   const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  function estado() {
-    try {
-      const g = JSON.parse(localStorage.getItem(CHAVE) || 'null');
-      if (Array.isArray(g) && g.length) return g;
-    } catch {}
+  // A nuvem é sempre a fonte de verdade; o seed só desenha a página.
+  async function estado() {
+    const cloud = window.__katoCloud;
+    if (cloud && cloud.isCloudEnabled() && cloud.fetchPessoas) {
+      return await cloud.fetchPessoas(seed);
+    }
     return seed.map((p) => ({ ...p, pais: p.pais.slice(), conjuges: p.conjuges.slice(), exDe: [] }));
-  }
-  function gravar(arr) {
-    localStorage.setItem(CHAVE, JSON.stringify(arr));
   }
   function feedback(el, msg, ok) {
     el.textContent = msg;
@@ -174,13 +172,22 @@ const ordenadas = [...pessoas].sort((a, b) => a.geracao - b.geracao || a.nome.lo
 
   /* ---- Cadastrar pessoa nova ---- */
   const fNova = document.getElementById('f-nova');
-  fNova.addEventListener('submit', (ev) => {
+  fNova.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const fb = document.getElementById('f-nova-feedback');
+    const cloud = window.__katoCloud;
+    if (!cloud || !cloud.isCloudEnabled()) {
+      return feedback(fb, 'Nuvem não configurada: o cadastro não foi salvo.', false);
+    }
     const dados = Object.fromEntries(new FormData(fNova).entries());
     const nome = (dados.nome || '').trim();
     if (!nome) return feedback(fb, 'Escreva o nome completo.', false);
-    let arr = estado();
+    let arr;
+    try {
+      arr = await estado();
+    } catch (e) {
+      return feedback(fb, 'Não foi possível ler a nuvem: ' + e, false);
+    }
     if (arr.some((p) => p.nome.toLowerCase() === nome.toLowerCase()) && !confirm('Já existe alguém com esse nome. Cadastrar mesmo assim?')) return;
     const arrEstado = byId(arr);
     const pai = dados.pai ? arrEstado.get(dados.pai) : null;
@@ -195,21 +202,19 @@ const ordenadas = [...pessoas].sort((a, b) => a.geracao - b.geracao || a.nome.lo
       local: '', profissao: '',
       observacao: (dados.observacao || '').trim(), agregado: !pai, sexo: '', exDe: [],
     };
-    arr.push(nova);
-    gravar(arr);
-    const _cloud = window.__katoCloud;
     const msgOk = pai
       ? 'Cadastrada como filho(a) de ' + pai.nome + '! Abra a árvore para conferir.'
       : 'Cadastrada sem vínculo por enquanto. O vínculo pode ser criado na árvore (+ Pai/mãe).';
-    if (_cloud && _cloud.isCloudEnabled()) {
-      Promise.resolve(_cloud.savePessoa(nova)).then((r) => {
-        if (r && r.ok === false) {
-          feedback(fb, msgOk + ' Porém a nuvem recusou: ' + (r.error || 'sem permissão'), false);
-        }
-      });
+    try {
+      const r = await cloud.savePessoa(nova);
+      if (!r || r.ok === false) {
+        return feedback(fb, 'A nuvem recusou o cadastro: ' + (r?.error || 'sem permissão'), false);
+      }
+    } catch (e) {
+      return feedback(fb, 'Falha ao salvar na nuvem: ' + e, false);
     }
     fNova.reset();
-    feedback(fb, msgOk, true);
+    feedback(fb, msgOk + ' Salvo na nuvem.', true);
   });
 
   /* ---- Status da nuvem ---- */
@@ -219,7 +224,7 @@ const ordenadas = [...pessoas].sort((a, b) => a.geracao - b.geracao || a.nome.lo
     function atualizarModo() {
       const cloud = window.__katoCloud;
       if (!cloud || !cloud.isCloudEnabled()) {
-        el.textContent = 'Modo local: alterações ficam neste dispositivo.';
+        el.textContent = 'Nuvem não configurada: o cadastro está desativado.';
         return;
       }
       cloud.getSession().then((s) => {
@@ -267,14 +272,21 @@ const ordenadas = [...pessoas].sort((a, b) => a.geracao - b.geracao || a.nome.lo
   });
 
   /* ---- Exportar ---- */
-  document.getElementById('b-exportar').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(estado(), null, 2)], { type: 'application/json' });
+  document.getElementById('b-exportar').addEventListener('click', async () => {
+    const fb = document.getElementById('b-feedback');
+    let lista;
+    try {
+      lista = await estado();
+    } catch (e) {
+      return feedback(fb, 'Não foi possível ler a nuvem: ' + e, false);
+    }
+    const blob = new Blob([JSON.stringify(lista, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'familia-kato-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     a.click();
     URL.revokeObjectURL(a.href);
-    feedback(document.getElementById('b-feedback'), 'Arquivo exportado. Guarde-o junto das fotos.', true);
+    feedback(fb, 'Arquivo exportado da nuvem. Guarde-o junto das fotos.', true);
   });
 
   /* ---- Importar ---- */
@@ -282,24 +294,38 @@ const ordenadas = [...pessoas].sort((a, b) => a.geracao - b.geracao || a.nome.lo
   document.getElementById('b-importar').addEventListener('change', async (ev) => {
     const file = ev.target.files && ev.target.files[0];
     if (!file) return;
+    const cloud = window.__katoCloud;
+    if (!cloud || !cloud.isCloudEnabled()) {
+      ev.target.value = '';
+      return feedback(bFeedback, 'Nuvem não configurada: nada foi importado.', false);
+    }
     try {
       const arr = JSON.parse(await file.text());
       const ok = Array.isArray(arr) && arr.every((p) => p && typeof p.id === 'string' && typeof p.nome === 'string');
       if (!ok) return feedback(bFeedback, 'Este arquivo não é um backup válido (esperado: lista de pessoas).', false);
-      if (!confirm(`Importar ${arr.length} pessoas? Isso substitui o arquivo atual deste dispositivo.`)) return;
-      gravar(arr.map((p) => ({ ...p })));
-      feedback(bFeedback, `Importado: ${arr.length} pessoas. Recarregue a página da árvore para ver.`, true);
+      if (!confirm(`Importar ${arr.length} pessoas para a nuvem? Registros com o mesmo id serão atualizados.`)) return;
+      let enviados = 0;
+      const falhas = [];
+      for (const p of arr) {
+        const r = await cloud.savePessoa(p).catch((e) => ({ ok: false, error: String(e) }));
+        if (r && r.ok) enviados++;
+        else falhas.push((p.id || '?') + ': ' + (r?.error || 'sem permissão'));
+      }
+      if (falhas.length) {
+        feedback(bFeedback, `Enviados ${enviados} de ${arr.length}. Falhas: ` + falhas.slice(0, 3).join(' | '), false);
+      } else {
+        feedback(bFeedback, `Importado: ${enviados} pessoas salvas na nuvem.`, true);
+      }
     } catch {
       feedback(bFeedback, 'Não foi possível ler este arquivo.', false);
     }
     ev.target.value = '';
   });
 
-  /* ---- Restaurar original ---- */
+  /* ---- Recarregar da nuvem ---- */
   document.getElementById('b-restaurar').addEventListener('click', () => {
-    if (!confirm('Restaurar o original apaga TODAS as alterações feitas neste dispositivo. Exportar um backup antes? (OK para apagar)')) return;
-    localStorage.removeItem(CHAVE);
-    feedback(document.getElementById('b-feedback'), 'Restaurado. Recarregue a página da árvore.', true);
+    if (!confirm('Recarregar a página e ler os dados mais recentes da nuvem?')) return;
+    window.location.reload();
   });
 </script>
 

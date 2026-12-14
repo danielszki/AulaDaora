@@ -101,7 +101,7 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
             <button type="button" data-acao="lista">Lista completa (sem diagrama, boa para ler de cima a baixo)</button>
             <button type="button" data-acao="encaixar">Encaixar na tela</button>
             <button type="button" data-acao="focar">Focar na pessoa selecionada</button>
-            <button type="button" data-acao="restaurar">Restaurar dados originais</button>
+            <button type="button" data-acao="restaurar">Recarregar da nuvem</button>
           </div>
         </div>
       </div>
@@ -191,7 +191,6 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
   // ---------------------------------------------------------------
   // Estado
   // ---------------------------------------------------------------
-  const CHAVE = 'kato-arvore-v1';
   const CARD_W = 250;
   const CARD_H = 300;
   const CASAL_GAP = 32;
@@ -203,37 +202,30 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
   let modo = 'inteira'; 
 
   function carregar() {
-    try {
-      const guardado = localStorage.getItem(CHAVE);
-      if (guardado) {
-        const arr = JSON.parse(guardado);
-        if (Array.isArray(arr) && arr.length) return arr;
-      }
-    } catch {}
+    // Sem cópia local: a fonte de verdade é a nuvem. O seed só desenha
+    // a árvore enquanto o Supabase responde (sincronizarNuvem substitui).
     return JSON.parse(dadosSeed);
   }
 
   function persistir() {
-    try {
-      localStorage.setItem(CHAVE, JSON.stringify(pessoas));
-      toast('Alterações salvas neste dispositivo.');
-      return true;
-    } catch {
-      toast('Não foi possível salvar — suas alterações continuam na tela.');
-      return false;
-    }
+    // Nada é guardado no navegador. Toda alteração vai para a nuvem
+    // via salvarNuvem(); se a nuvem recusar, o toast avisa.
+    return true;
   }
 
   // Envia para a nuvem e avisa quando a escrita é recusada (ex.: sem login,
   // RLS do Supabase ou projeto sem o Clerk configurado como Third-Party Auth).
   function salvarNuvem(...lista) {
     const cloud = window.__katoCloud;
-    if (!cloud || !cloud.isCloudEnabled()) return;
+    if (!cloud || !cloud.isCloudEnabled()) {
+      toast('Nuvem não configurada — a alteração não foi salva.');
+      return;
+    }
     lista.filter(Boolean).forEach((p) => {
       Promise.resolve(cloud.savePessoa(p))
         .then((r) => {
           if (r && r.ok === false) {
-            toast('Salvo neste dispositivo, mas a nuvem recusou: ' + (r.error || 'sem permissão'));
+            toast('A nuvem recusou: ' + (r.error || 'sem permissão'));
           }
         })
         .catch((e) => toast('Falha ao sincronizar com a nuvem: ' + e));
@@ -241,16 +233,14 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
   }
 
   function restaurar() {
-    if (!window.confirm('Restaurar os dados originais? As alterações feitas neste dispositivo serão removidas.')) return;
-    try {
-      localStorage.removeItem(CHAVE);
-    } catch {}
+    if (!window.confirm('Recarregar os dados da nuvem? Alterações não enviadas serão descartadas.')) return;
     pessoas = JSON.parse(dadosSeed);
     derivarSexo();
     selecionadoId = null;
     esconderPerfil();
     render();
-    toast('Dados restaurados para o original.');
+    sincronizarNuvem();
+    toast('Recarregando da nuvem…');
   }
 
   let selecionadoId = null;
@@ -1442,20 +1432,23 @@ for (let i = 0; i < Math.min(planoPos.length, fotosSite.length); i++) {
     }
   }
 
-  // Sincronização com a nuvem (se configurada): carrega dados remotos e re-renderiza
+  // Sincronização com a nuvem: a nuvem é sempre a fonte de verdade.
   function sincronizarNuvem() {
     const cloud = window.__katoCloud;
     if (!cloud || !cloud.isCloudEnabled()) return;
     cloud.fetchPessoas(JSON.parse(dadosSeed)).then((remote) => {
-      if (remote && remote.length) {
+      if (Array.isArray(remote)) {
         pessoas = remote;
-        try { localStorage.setItem(CHAVE, JSON.stringify(remote)); } catch {}
         derivarSexo();
         render();
         pintarSelecao();
         if (selecionadoId && mapa.get(selecionadoId)) mostrarPerfil(mapa.get(selecionadoId));
+        if (!remote.length) toast('A nuvem não tem pessoas cadastradas ainda.');
       }
-    }).catch((e) => console.warn('sync nuvem falhou:', e));
+    }).catch((e) => {
+      console.warn('Falha ao carregar da nuvem:', e);
+      toast('Não foi possível carregar da nuvem. Exibindo o seed até reconectar.');
+    });
   }
   if (window.__katoCloud) sincronizarNuvem();
   else window.addEventListener('kato-cloud-ready', sincronizarNuvem, { once: true });

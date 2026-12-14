@@ -2,7 +2,7 @@
 // Cliente Supabase compartilhado. Funciona apenas se as variáveis
 // públicas PUBLIC_SUPABASE_URL e PUBLIC_SUPABASE_ANON_KEY estiverem definidas
 // (no .env local ou nas Environment Variables da Vercel).
-// Caso contrário, o site continua operando com localStorage (modo local).
+// Caso contrário, o site desenha o seed do projeto (sem nuvem).
 //
 // Dois clientes são usados de propósito:
 //   - auth:  login/cadastro por e-mail e senha (e OAuth) do Supabase

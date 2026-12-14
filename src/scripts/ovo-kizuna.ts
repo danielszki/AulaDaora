@@ -8,7 +8,9 @@
 import * as THREE from 'three';
 
 const container = document.getElementById('kz-ovo');
-if (container) {
+if (container) montarOvo(container);
+
+function montarOvo(container: HTMLElement): void {
   const reduzido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let renderer;
   try {

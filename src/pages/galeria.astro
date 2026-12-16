@@ -59,8 +59,12 @@ const destaques = (albuns.find((a) => a.id === 'fotos-antigas')?.fotos || []).sl
               <a class="btn btn--ghost album__lado-link" href="/historias#viagem-a-bastos">Ler a história da viagem</a>
               <div class="album__lado-fotos">
                 {destaques.map((foto) => (
-                  <a class="album__lado-foto" href={`/fotos/${foto}`} target="_blank" rel="noopener">
-                    <img src={`/fotos/${foto}`} alt="Foto antiga da família" loading="lazy" />
+                  <a
+                    class="album__lado-foto album__item"
+                    href={`/fotos/${foto}`}
+                    aria-label="Fotos antigas (tia Matsuko) — foto em destaque"
+                  >
+                    <img src={`/fotos/${foto}`} alt="Fotos antigas (tia Matsuko)" loading="lazy" decoding="async" />
                   </a>
                 ))}
               </div>
@@ -266,6 +270,14 @@ const destaques = (albuns.find((a) => a.id === 'fotos-antigas')?.fotos || []).sl
     const lbThumbs = document.getElementById('galeria-lb-thumbs');
     const grades = Array.from(document.querySelectorAll('.album__grade'));
     const grupos = grades.map((g) => Array.from(g.querySelectorAll('.album__item')));
+    const ladoFotos = document.querySelector('.album__lado-fotos');
+    const ladoItens = ladoFotos ? Array.from(ladoFotos.querySelectorAll('.album__item')) : [];
+    // Destaques do topo abrem o álbum inteiro "Fotos antigas", igual às fotos da grade.
+    let albumAntigaIdx = -1;
+    if (ladoItens.length) {
+      albumAntigaIdx = grupos.findIndex((g) => g.some((it) => it.href === ladoItens[0].href));
+    }
+    if (ladoItens.length) grupos.unshift(ladoItens);
 
     let grupoAtual = 0;
     let idx = 0;
@@ -334,7 +346,13 @@ const destaques = (albuns.find((a) => a.id === 'fotos-antigas')?.fotos || []).sl
       g.forEach((item, fi) => {
         item.addEventListener('click', (e) => {
           e.preventDefault();
-          abrir(gi, fi, item);
+          if (gi === 0 && albumAntigaIdx >= 0) {
+            const alvo = grupos[albumAntigaIdx + 1];
+            const j = alvo.findIndex((it) => it.href === item.href);
+            abrir(albumAntigaIdx + 1, j >= 0 ? j : fi, item);
+          } else {
+            abrir(gi, fi, item);
+          }
         });
       });
     });

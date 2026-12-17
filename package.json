@@ -12,10 +12,10 @@
   },
   "dependencies": {
     "@astrojs/node": "^11.1.9",
-    "@astrojs/vercel": "^11.0.18",
-    "@clerk/astro": "^4.1.21",
-    "@clerk/localizations": "^4.24.6",
-    "@supabase/supabase-js": "^2.118.0",
+    "@astrojs/vercel": "^12.0.2",
+    "@clerk/astro": "^4.1.45",
+    "@clerk/localizations": "^4.29.6",
+    "@supabase/supabase-js": "^2.120.1",
     "animejs": "^4.5.0",
     "astro": "^7.4.5",
     "three": "^0.187.0"
@@ -28,5 +28,10 @@
     "esbuild@0.27.7": true,
     "esbuild@0.25.12": true,
     "sharp@0.34.5": true
+  },
+  "overrides": {
+    "tar": "^8.1.9",
+    "css-what": "^8.1.0",
+    "path-to-regexp": "6.3.0"
   }
 }
